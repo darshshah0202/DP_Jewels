@@ -1,0 +1,223 @@
+import { formatCarats, formatDate, formatINR } from '@shared/format'
+import { renderReportShell, escapeHtml } from './shared'
+import type {
+  EventRow,
+  InspectionWithBalances,
+  MovementRow,
+  StockLotWithBalances,
+  SupplierPayment,
+  TradingBatchWithBalances
+} from '@shared/types'
+
+function kv(rows: [string, string][]): string {
+  return `<div class="kv">${rows.map(([k, v]) => `<div class="k">${escapeHtml(k)}</div><div>${v}</div>`).join('')}</div>`
+}
+
+// ===== 1. Batch Statement =====
+export function buildBatchStatementHtml(
+  businessName: string,
+  batch: TradingBatchWithBalances,
+  inspections: InspectionWithBalances[]
+): string {
+  const rows = inspections
+    .map(
+      (i) => `<tr>
+        <td>${escapeHtml(i.inspection_no)}</td>
+        <td>${formatDate(i.date_sent)}</td>
+        <td>${escapeHtml(i.buyer_name)}</td>
+        <td class="num">${formatCarats(i.carats_sent_mct)}</td>
+        <td class="num">${formatCarats(i.balances.approved)}</td>
+        <td class="num">${formatCarats(i.balances.rejected)}</td>
+        <td class="num">${formatINR(i.balances.receivable_paise)}</td>
+      </tr>`
+    )
+    .join('')
+
+  const bodyHtml = `
+    ${kv([
+      ['Batch No', escapeHtml(batch.batch_no)],
+      ['Diamond Type', batch.diamond_type === 'NATURAL' ? 'Natural' : 'Lab Grown'],
+      ['Supplier', escapeHtml(batch.supplier_name)],
+      ['Shape / Size', `${escapeHtml(batch.shape)} / ${escapeHtml(batch.size)}`],
+      ['Date Received', formatDate(batch.date_received)],
+      ['Total', formatCarats(batch.total_mct)],
+      ['Supplier Rate', `${formatINR(batch.supplier_rate_paise)}/ct`]
+    ])}
+    <div class="section-title">Balances</div>
+    ${kv([
+      ['In Hand', formatCarats(batch.balances.in_hand)],
+      ['In Inspection', formatCarats(batch.balances.in_inspection)],
+      ['Rejected Pending', formatCarats(batch.balances.pending_rejected)],
+      ['Sold', formatCarats(batch.balances.sold)],
+      ['Returned to Supplier', formatCarats(batch.balances.returned_to_supplier)],
+      ['Supplier Payable', formatINR(batch.balances.supplier_payable_paise)],
+      ['Buyer Receivable', formatINR(batch.balances.buyer_receivable_paise)],
+      ['Profit', formatINR(batch.balances.profit_paise)]
+    ])}
+    <div class="section-title">Inspections</div>
+    <table>
+      <thead><tr><th>Inspection No</th><th>Date</th><th>Buyer</th><th>Sent</th><th>Approved</th><th>Rejected</th><th>Receivable</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="7">No inspections yet.</td></tr>'}</tbody>
+    </table>
+  `
+
+  return renderReportShell({ businessName, reportTitle: 'Batch Statement', subtitle: batch.batch_no, bodyHtml })
+}
+
+// ===== 2. Supplier Payment Voucher =====
+export function buildSupplierVoucherHtml(
+  businessName: string,
+  payment: SupplierPayment,
+  batch: TradingBatchWithBalances
+): string {
+  const bodyHtml = `
+    ${kv([
+      ['Batch No', escapeHtml(batch.batch_no)],
+      ['Supplier', escapeHtml(batch.supplier_name)],
+      ['Shape / Size', `${escapeHtml(batch.shape)} / ${escapeHtml(batch.size)}`],
+      ['Payment Date', formatDate(payment.payment_date)]
+    ])}
+    <table>
+      <thead><tr><th>Paid Carats</th><th>Rate/ct</th><th>Amount</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="num">${formatCarats(payment.paid_mct)}</td>
+          <td class="num">${formatINR(payment.rate_paise)}</td>
+          <td class="num">${formatINR(payment.amount_paise)}</td>
+        </tr>
+      </tbody>
+    </table>
+    <p style="font-size: 10.5px; margin-top: 10px;">
+      ${formatCarats(payment.paid_mct)} &times; ${formatINR(payment.rate_paise)} = <strong>${formatINR(payment.amount_paise)}</strong>
+    </p>
+    <div class="sig-line">
+      <div>Supplier Signature</div>
+      <div>${escapeHtml(businessName)}</div>
+    </div>
+  `
+  return renderReportShell({ businessName, reportTitle: 'Supplier Payment Voucher', subtitle: batch.batch_no, bodyHtml })
+}
+
+// ===== 3. Lot Statement =====
+export function buildLotStatementHtml(businessName: string, lot: StockLotWithBalances): string {
+  const bodyHtml = `
+    ${kv([
+      ['Lot No', escapeHtml(lot.lot_no)],
+      ['Diamond Type', lot.diamond_type === 'NATURAL' ? 'Natural' : 'Lab Grown'],
+      ['Supplier', escapeHtml(lot.supplier_name)],
+      ['Shape / Size', `${escapeHtml(lot.shape)} / ${escapeHtml(lot.size)}`],
+      ['Purchase Date', formatDate(lot.purchase_date)],
+      ['Purchase Rate', `${formatINR(lot.purchase_rate_paise)}/ct`],
+      ['Purchase Amount', formatINR(lot.purchase_amount_paise)]
+    ])}
+    <div class="section-title">Balances</div>
+    ${kv([
+      ['Available', formatCarats(lot.balances.available)],
+      ['On Approval', formatCarats(lot.balances.in_approval)],
+      ['Sold', formatCarats(lot.balances.sold)],
+      ['Profit', formatINR(lot.balances.profit_paise)]
+    ])}
+  `
+  return renderReportShell({ businessName, reportTitle: 'Lot Statement', subtitle: lot.lot_no, bodyHtml })
+}
+
+// ===== 4. Stock Report =====
+export function buildStockReportHtml(
+  businessName: string,
+  diamondType: 'NATURAL' | 'LAB_GROWN',
+  lots: StockLotWithBalances[]
+): string {
+  let totalCarats = 0
+  let totalAmount = 0
+  const rows = lots
+    .map((l) => {
+      totalCarats += l.carats_mct
+      totalAmount += l.purchase_amount_paise
+      return `<tr>
+        <td>${escapeHtml(l.lot_no)}</td>
+        <td>${formatDate(l.purchase_date)}</td>
+        <td>${escapeHtml(l.supplier_name)}</td>
+        <td>${escapeHtml(l.shape)}</td>
+        <td>${escapeHtml(l.size)}</td>
+        <td class="num">${formatCarats(l.carats_mct)}</td>
+        <td class="num">${formatCarats(l.balances.available)}</td>
+        <td class="num">${formatINR(l.purchase_amount_paise)}</td>
+      </tr>`
+    })
+    .join('')
+
+  const bodyHtml = `
+    <table>
+      <thead><tr><th>Lot No</th><th>Date</th><th>Supplier</th><th>Shape</th><th>Size</th><th>Total</th><th>Available</th><th>Amount</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="8">No stock.</td></tr>'}</tbody>
+      <tfoot class="totals"><tr><td colspan="5">Total</td><td class="num">${formatCarats(totalCarats)}</td><td></td><td class="num">${formatINR(totalAmount)}</td></tr></tfoot>
+    </table>
+  `
+  return renderReportShell({
+    businessName,
+    reportTitle: 'Stock Report',
+    subtitle: diamondType === 'NATURAL' ? 'Natural Diamonds' : 'Lab Grown Diamonds',
+    bodyHtml
+  })
+}
+
+// ===== 5. Transactions Report =====
+export function buildTransactionsReportHtml(businessName: string, events: EventRow[], filterSummary: string): string {
+  let totalCarats = 0
+  let totalAmount = 0
+  const rows = events
+    .map((e) => {
+      if (e.carats_mct) totalCarats += e.carats_mct
+      if (e.amount_paise) totalAmount += e.amount_paise
+      return `<tr>
+        <td>${formatDate(e.date)}</td>
+        <td><span class="chip">${escapeHtml(e.module)}</span></td>
+        <td>${escapeHtml(e.event)}</td>
+        <td>${escapeHtml(e.ref_no)}</td>
+        <td>${e.supplier ? escapeHtml(e.supplier) : e.buyer ? escapeHtml(e.buyer) : '—'}</td>
+        <td class="num">${e.carats_mct !== null ? formatCarats(e.carats_mct) : '—'}</td>
+        <td class="num">${e.amount_paise !== null ? formatINR(e.amount_paise) : '—'}</td>
+      </tr>`
+    })
+    .join('')
+
+  const bodyHtml = `
+    <table>
+      <thead><tr><th>Date</th><th>Module</th><th>Event</th><th>Ref No</th><th>Party</th><th>Carats</th><th>Amount</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="7">No transactions.</td></tr>'}</tbody>
+      <tfoot class="totals"><tr><td colspan="5">Total</td><td class="num">${formatCarats(totalCarats)}</td><td class="num">${formatINR(totalAmount)}</td></tr></tfoot>
+    </table>
+  `
+  return renderReportShell({ businessName, reportTitle: 'Transactions Report', subtitle: filterSummary, bodyHtml })
+}
+
+// ===== 6. Movements Report =====
+export function buildMovementsReportHtml(businessName: string, movements: MovementRow[], batchNo?: string): string {
+  const rows = movements
+    .map(
+      (m) => `<tr>
+        <td>${formatDate(m.date)}</td>
+        <td>${escapeHtml(m.batchNo)}</td>
+        <td>${escapeHtml(m.movement)}</td>
+        <td>${escapeHtml(m.from)}</td>
+        <td>${escapeHtml(m.to)}</td>
+        <td class="num">${m.carats_mct !== null ? formatCarats(m.carats_mct) : '—'}</td>
+        <td class="num">${m.rate_paise !== null ? formatINR(m.rate_paise) : '—'}</td>
+        <td class="num">${m.amount_paise !== null ? formatINR(m.amount_paise) : '—'}</td>
+      </tr>`
+    )
+    .join('')
+
+  const bodyHtml = `
+    <table>
+      <thead><tr><th>Date</th><th>Batch No</th><th>Movement</th><th>From</th><th>To</th><th>Carats</th><th>Rate</th><th>Amount</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="8">No movements.</td></tr>'}</tbody>
+    </table>
+  `
+  return renderReportShell({
+    businessName,
+    reportTitle: 'Movements Report',
+    subtitle: batchNo ?? 'All batches',
+    bodyHtml
+  })
+}

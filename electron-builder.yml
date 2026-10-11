@@ -1,0 +1,16 @@
+appId: com.diamondinventory.app
+productName: Diamond Inventory
+directories:
+  output: release
+win:
+  target:
+    - target: dir
+      arch:
+        - x64
+asar: true
+asarUnpack:
+  - "**/*.node"
+npmRebuild: false
+files:
+  - out/**
+  - package.json
