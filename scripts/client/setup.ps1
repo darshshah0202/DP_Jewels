@@ -29,6 +29,11 @@ function Show-Message([string]$Text, [string]$Icon = 'Information') {
 }
 
 try {
+  # A kit extracted from a downloaded zip carries the "came from the internet" mark on
+  # every file. Clear it on the kit first (Setup DP Jewels.bat also does this, and runs this
+  # script with -ExecutionPolicy Bypass), so the app files are not copied with the mark.
+  Get-ChildItem -LiteralPath $PSScriptRoot -Recurse -File | Unblock-File -ErrorAction SilentlyContinue
+
   $source = Join-Path $PSScriptRoot 'app'
   if (-not (Test-Path (Join-Path $source $ExeName))) {
     throw "The 'app' folder was not found next to this setup file. Copy the whole 'DP Jewels Setup' folder, not just the setup file."

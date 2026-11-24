@@ -30,6 +30,8 @@ DP Jewels Setup\
 
 If Windows shows a blue "Windows protected your PC" screen, click **More info → Run anyway**. The app is not code-signed, so this can appear once.
 
+You can send the kit as a zip download. Extract it first, then run the `.bat` from the extracted folder. The `.bat` clears Windows' "downloaded from the internet" mark from every file in the kit (`Unblock-File`). It also runs `setup.ps1` with `-ExecutionPolicy Bypass`, so Windows' script policy does not block it.
+
 ## 3. Daily use (the client)
 
 - Double-click the **DP Jewels** icon on the Desktop, or open it from the Start Menu.
