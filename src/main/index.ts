@@ -2,7 +2,7 @@ import './paths'
 import { app, BrowserWindow, dialog } from 'electron'
 import path from 'node:path'
 import fs from 'node:fs'
-import { DATA_DIR, DB_PATH } from './paths'
+import { DATA_DIR, DB_PATH, INSTALLED_ON_PC } from './paths'
 import { openDatabase, DatabaseDamagedError } from './db/connection'
 import { runMigrations } from './db/migrate'
 import { registerIpcHandlers } from './ipc'
@@ -29,7 +29,9 @@ function assertDataDirWritable(): void {
   } catch {
     dialog.showErrorBox(
       'Diamond Inventory',
-      `The data folder is not writable:\n${DATA_DIR}\n\nThe pen drive may be read-only or disconnected. The app will now close.`
+      `The app can't save to its data folder:\n${DATA_DIR}\n\n` +
+        'If the app is on a pen drive, check that the drive is plugged in and not write-protected. ' +
+        'The app will now close.'
     )
     app.quit()
     process.exit(1)
@@ -102,6 +104,7 @@ function createWindow(): BrowserWindow {
 app.on('second-instance', () => {
   if (mainWindow) {
     if (mainWindow.isMinimized()) mainWindow.restore()
+    if (!mainWindow.isVisible()) mainWindow.show()
     mainWindow.focus()
   }
 })
@@ -134,7 +137,18 @@ app.whenReady().then(() => {
     return
   }
 
-  runMigrations(db)
+  try {
+    runMigrations(db)
+  } catch (error) {
+    console.error(error)
+    dialog.showErrorBox(
+      'Diamond Inventory',
+      'The app could not prepare its database, so it has to close. Your data has not been changed.\n\n' +
+        'Contact the person who set up this computer.'
+    )
+    app.quit()
+    return
+  }
 
   mainWindow = createWindow()
   registerIpcHandlers(db, mainWindow)
@@ -144,7 +158,8 @@ app.whenReady().then(() => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('backup:done')
   })
 
-  if (app.isPackaged) {
+  // Skipped when installed on this PC by the one-time setup: a fixed drive is expected there.
+  if (app.isPackaged && !INSTALLED_ON_PC) {
     checkDriveType().then((result) => {
       if (result === 'non-removable' && mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('drive:non-removable')

@@ -6,3 +6,10 @@ dev-data/
 .DS_Store
 Thumbs.db
 .vite/
+dist/
+*.db
+*.db-journal
+data/
+logs/
+.env
+.env.*

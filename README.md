@@ -87,6 +87,10 @@ E:\DiamondInventory\          (E: = your pen drive; any letter works)
 
 No installation is needed, and all your data appears.
 
+### Installing on one PC instead (desktop icon)
+
+To run the app from a fixed PC rather than a pen drive, use the one-time setup. It installs to `C:\DP Jewels` and adds a **DP Jewels** icon to the Desktop and Start Menu. Data then lives in `C:\DP Jewels\data`. See [SETUP.md](SETUP.md).
+
 ---
 
 ## First launch

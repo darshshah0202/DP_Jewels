@@ -10,6 +10,7 @@
     "build": "electron-vite build",
     "dist": "npm run build && electron-builder --win dir",
     "usb": "node scripts/copy-to-usb.mjs",
+    "setup-kit": "npm run dist && node scripts/make-setup-kit.mjs",
     "test": "cross-env ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs run",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",

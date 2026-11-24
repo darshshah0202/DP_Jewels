@@ -3,6 +3,7 @@ productName: Diamond Inventory
 directories:
   output: release
 win:
+  icon: build/icon.png
   target:
     - target: dir
       arch:
