@@ -61,7 +61,7 @@ The app runs **directly from a USB pen drive** and keeps **all data on that driv
 
 ```
 E:\DiamondInventory\          (E: = your pen drive; any letter works)
-  Diamond Inventory.exe       ← double-click to start
+  DP Jewels.exe               ← double-click to start
   data\
     diamond.db                ← all your records
     backups\                  ← automatic backups (last 30 kept)
@@ -82,7 +82,7 @@ E:\DiamondInventory\          (E: = your pen drive; any letter works)
 ## Using it on a new computer
 
 1. Plug in the pen drive.
-2. Open the `DiamondInventory` folder and double-click **Diamond Inventory.exe**.
+2. Open the `DiamondInventory` folder and double-click **DP Jewels.exe**.
 3. If Windows shows "Windows protected your PC" (the app isn't code-signed), click **More info → Run anyway**.
 
 No installation is needed, and all your data appears.

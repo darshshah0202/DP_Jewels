@@ -18,7 +18,9 @@ param(
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 
-$ExeName = 'Diamond Inventory.exe'
+$ExeName = 'DP Jewels.exe'
+# Name used before the rename. An upgrade removes it (robocopy /MIR) and repoints the shortcuts.
+$OldExeName = 'Diamond Inventory.exe'
 $ShortcutName = 'DP Jewels.lnk'
 
 function Show-Message([string]$Text, [string]$Icon = 'Information') {
@@ -33,18 +35,19 @@ try {
   }
 
   $exePath = Join-Path $InstallDir $ExeName
+  $oldExePath = Join-Path $InstallDir $OldExeName
   $dataDir = Join-Path $InstallDir 'data'
 
   # Refuse to update files while the app is open: it would fail half-way, and closing
   # the app normally is what writes its automatic backup.
   $running = Get-Process -ErrorAction SilentlyContinue |
-    Where-Object { $_.Path -and ($_.Path -ieq $exePath) }
+    Where-Object { $_.Path -and (($_.Path -ieq $exePath) -or ($_.Path -ieq $oldExePath)) }
   if ($running) {
     Show-Message "DP Jewels is open on this computer.`n`nClose it first, then run setup again." 'Warning'
     exit 1
   }
 
-  $isUpdate = Test-Path $exePath
+  $isUpdate = (Test-Path $exePath) -or (Test-Path $oldExePath)
   New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 
   # /MIR makes the program files match the new version exactly (old files removed).

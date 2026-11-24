@@ -110,3 +110,7 @@ Owner's answers on 2026-11-24 decided the open points below.
   - `paths.ts` no longer throws at import time when a data folder can't be created, so `assertDataDirWritable` shows its friendly message instead. It also registers an `uncaughtException` handler. The handler shows a plain message box instead of Electron's stack-trace dialog and logs the details to `data\electron\logs\error.log`.
   - A failed migration now shows a message and quits, instead of crashing.
   - The app icon (`build/icon.png`) is drawn to match the sidebar logo. Before this, the exe used the default Electron icon.
+
+## Release follow-ups
+
+- **The executable is now `DP Jewels.exe`** (`productName: DP Jewels`). Data paths come from the exe's folder, and the single-instance lock comes from the userData folder (`data\electron`), so neither depends on the exe name. An existing install upgrades cleanly: setup's robocopy `/MIR` removes the old `Diamond Inventory.exe`, the shortcuts are rewritten to point at the new exe, and the "app is open" check looks for both names. `copy-to-usb.mjs` also deletes the old exe from the pen drive. In-app branding (sidebar, window and dialog titles) still says "Diamond Inventory"; only the file name changed.

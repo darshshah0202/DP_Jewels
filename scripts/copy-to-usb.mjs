@@ -50,6 +50,9 @@ for (const entry of fs.readdirSync(sourceDir, { withFileTypes: true })) {
   fs.cpSync(from, to, { recursive: true })
 }
 
+// Builds before the rename shipped "Diamond Inventory.exe". Remove it so only one exe is left.
+fs.rmSync(path.join(destRoot, 'Diamond Inventory.exe'), { force: true })
+
 console.log(`✔ Copied build to ${destRoot}`)
 console.log(hadExistingData ? `✔ Existing data\\ folder left untouched` : `  (no existing data\\ folder — a fresh one will be created on first launch)`)
-console.log(`\nDone. Run "${destRoot}\\Diamond Inventory.exe" from the pen drive.`)
+console.log(`\nDone. Run "${destRoot}\\DP Jewels.exe" from the pen drive.`)

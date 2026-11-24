@@ -16,7 +16,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const unpacked = path.join(ROOT, 'release', 'win-unpacked')
 const kit = path.join(ROOT, 'release', 'DP Jewels Setup')
 
-if (!fs.existsSync(path.join(unpacked, 'Diamond Inventory.exe'))) {
+if (!fs.existsSync(path.join(unpacked, 'DP Jewels.exe'))) {
   console.error(`✖ ${unpacked} has no build. Run "npm run dist" first.`)
   process.exit(1)
 }

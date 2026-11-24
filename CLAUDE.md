@@ -68,7 +68,7 @@ Build an **offline, single-user Windows desktop app** for a diamond trader to ma
 
 ```
 E:\DiamondInventory\               ← copied from release/win-unpacked
-  Diamond Inventory.exe
+  DP Jewels.exe
   resources\ … (Electron runtime files)
   data\
     diamond.db                     ← the database
@@ -991,7 +991,7 @@ diamond-inventory/
 
 ```yaml
 appId: com.diamondinventory.app
-productName: Diamond Inventory
+productName: DP Jewels
 directories: { output: release }
 win: { target: [ { target: dir, arch: [x64] } ] }
 asar: true
