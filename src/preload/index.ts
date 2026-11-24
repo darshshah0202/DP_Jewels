@@ -262,9 +262,7 @@ const api = {
       filters?: EventListInput['filters']
     }): Promise<ApiResult<{ savedPath: string | null; outsideDrive: boolean }>> =>
       ipcRenderer.invoke('pdf:transactionsReport', payload),
-    movementsReport: (payload?: {
-      batchId?: number
-    }): Promise<ApiResult<{ savedPath: string | null; outsideDrive: boolean }>> =>
+    movementsReport: (payload?: MovementsListInput): Promise<ApiResult<{ savedPath: string | null; outsideDrive: boolean }>> =>
       ipcRenderer.invoke('pdf:movementsReport', payload)
   },
   system: {

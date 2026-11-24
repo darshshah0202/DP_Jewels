@@ -28,7 +28,7 @@ export interface ApiError {
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiError }
 
 // ===== Master options =====
-export type MasterCategory = 'SHAPE' | 'SIZE' | 'COLOUR' | 'CLARITY' | 'STONE_TYPE'
+export type MasterCategory = 'SHAPE' | 'SIZE' | 'COLOUR' | 'CLARITY' | 'STONE_TYPE' | 'REMARK'
 
 export interface MasterOption {
   id: number

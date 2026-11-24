@@ -1,8 +1,10 @@
 import { useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { ColumnDef } from '@tanstack/react-table'
-import { Gem, FlaskConical, Plus, Send, ClipboardCheck, UserPlus, Search, IndianRupee, FileDown } from 'lucide-react'
+import { Gem, FlaskConical, Send, Search, FileDown } from 'lucide-react'
 import { PageHeader } from '../../components/PageHeader'
+import { StockActionBar } from '../../components/StockActionBar'
+import { MovementsDialog } from '../trading/MovementsDialog'
 import { EmptyState } from '../../components/EmptyState'
 import { DataTable } from '../../components/DataTable'
 import { KpiCard } from '../../components/KpiCard'
@@ -51,6 +53,7 @@ export function OwnedStockPage({ diamondType }: { diamondType: DiamondType }): R
   const [recordResultOpen, setRecordResultOpen] = useState(false)
   const [addPartyOpen, setAddPartyOpen] = useState(false)
   const [buyerPaymentOpen, setBuyerPaymentOpen] = useState(false)
+  const [movementsOpen, setMovementsOpen] = useState(false)
   const [openLotId, setOpenLotId] = useState<number | null>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
 
@@ -130,23 +133,18 @@ export function OwnedStockPage({ diamondType }: { diamondType: DiamondType }): R
         title={title}
         subtitle="Stock you own, sent on approval, and buyer payments."
         actions={
-          <>
-            <Button variant="secondary" onClick={() => setAddPartyOpen(true)}>
-              <UserPlus size={15} /> Add Party
-            </Button>
-            <Button variant="secondary" onClick={() => setBuyerPaymentOpen(true)}>
-              <IndianRupee size={15} /> Buyer Payment
-            </Button>
-            <Button variant="secondary" onClick={() => setRecordResultOpen(true)}>
-              <ClipboardCheck size={15} /> Record Result
-            </Button>
-            <Button variant="secondary" onClick={() => setSendApprovalOpen(true)}>
-              <Send size={15} /> Send Approval
-            </Button>
-            <Button onClick={() => setAddStockOpen(true)}>
-              <Plus size={15} /> Add Stock
-            </Button>
-          </>
+          // Supplier Payment and Handle Rejected are Trading-only: owned lots are paid for
+          // up front, and returned carats go straight back to Available with no pending step.
+          <StockActionBar
+            actions={{
+              addParty: { onClick: () => setAddPartyOpen(true) },
+              buyerPayment: { onClick: () => setBuyerPaymentOpen(true) },
+              recordResult: { onClick: () => setRecordResultOpen(true) },
+              send: { onClick: () => setSendApprovalOpen(true), label: 'Send Approval' },
+              movements: { onClick: () => setMovementsOpen(true) },
+              create: { onClick: () => setAddStockOpen(true), label: 'Add Stock' }
+            }}
+          />
         }
       />
 
@@ -215,6 +213,7 @@ export function OwnedStockPage({ diamondType }: { diamondType: DiamondType }): R
       <PartyForm open={addPartyOpen} onOpenChange={setAddPartyOpen} diamondType={diamondType} party={null} />
       <BuyerPaymentForm open={buyerPaymentOpen} onOpenChange={setBuyerPaymentOpen} scope={diamondType} />
       <LotDrawer lotId={openLotId} onOpenChange={(open) => !open && setOpenLotId(null)} />
+      <MovementsDialog open={movementsOpen} onOpenChange={setMovementsOpen} diamondType={diamondType} />
     </div>
   )
 }

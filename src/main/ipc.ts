@@ -141,7 +141,7 @@ import {
   createBuyerPayment,
   voidBuyerPayment
 } from './services/payments'
-import { listEvents, listMovements } from './services/events'
+import { listEvents, listMovements, listOwnedMovements } from './services/events'
 import { getDashboardOverview } from './services/dashboard'
 import { listAuditLog } from './services/audit'
 import { backupNow, getBackupStatus, listBackups, restoreFromBackup, saveCopyAs } from './backup'
@@ -445,6 +445,7 @@ export function registerIpcHandlers(db: Database.Database, mainWindow: BrowserWi
 
   handle('events:movements', (payload: MovementsListInput) => {
     const input = movementsListSchema.parse(payload ?? {})
+    if (input.diamondType) return listOwnedMovements(db, input.diamondType)
     return listMovements(db, input.batchId ?? null)
   })
 
@@ -505,5 +506,8 @@ export function registerIpcHandlers(db: Database.Database, mainWindow: BrowserWi
   handle('pdf:transactionsReport', (payload: { filters?: EventFiltersInput }) =>
     exportTransactionsReport(db, eventFiltersSchema.parse(payload?.filters ?? {}))
   )
-  handle('pdf:movementsReport', (payload: { batchId?: number }) => exportMovementsReport(db, payload?.batchId ?? null))
+  handle('pdf:movementsReport', (payload: MovementsListInput) => {
+    const input = movementsListSchema.parse(payload ?? {})
+    return exportMovementsReport(db, input.batchId ?? null, input.diamondType)
+  })
 }

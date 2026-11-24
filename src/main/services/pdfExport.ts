@@ -16,7 +16,7 @@ import { getSettings } from './settings'
 import { getLotWithBalances, listLots } from './lots'
 import { getBatchWithBalances } from './batches'
 import { listInspections } from './inspections'
-import { listAllEvents, listMovements } from './events'
+import { listAllEvents, listMovements, listOwnedMovements } from './events'
 import { getSupplierPayment } from './payments'
 import type { DiamondType, EventFilters } from '@shared/types'
 
@@ -88,8 +88,18 @@ export async function exportTransactionsReport(db: Database.Database, filters: E
   return saveAndOpenPdf(buffer, 'transactions-report.pdf')
 }
 
-export async function exportMovementsReport(db: Database.Database, batchId: number | null): Promise<SaveResult> {
+export async function exportMovementsReport(
+  db: Database.Database,
+  batchId: number | null,
+  diamondType?: DiamondType
+): Promise<SaveResult> {
   const settings = getSettings(db)
+  if (diamondType) {
+    const label = diamondType === 'NATURAL' ? 'Natural lots' : 'Lab Grown lots'
+    const html = buildMovementsReportHtml(settings.business_name, listOwnedMovements(db, diamondType), label, 'Lot No')
+    const buffer = await renderHtmlToPdf(html)
+    return saveAndOpenPdf(buffer, `${diamondType === 'NATURAL' ? 'natural' : 'lab-grown'}-movements.pdf`)
+  }
   const movements = listMovements(db, batchId)
   const batchNo = batchId ? getBatchWithBalances(db, batchId).batch_no : undefined
   const html = buildMovementsReportHtml(settings.business_name, movements, batchNo)

@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3'
-import type { EventFilters, EventModule, EventPage, EventRow, MovementRow } from '@shared/types'
+import type { DiamondType, EventFilters, EventModule, EventPage, EventRow, MovementRow } from '@shared/types'
 import { getSettings } from './settings'
 
 function toEventRow(row: Record<string, unknown>): EventRow {
@@ -149,6 +149,67 @@ export function listMovements(db: Database.Database, batchId: number | null): Mo
       amount_paise: e.amount_paise
     }
   })
+}
+
+const OWNED_MOVEMENT_LABELS: Record<string, string> = {
+  Buy: 'Bought Stock',
+  'Send Approval': 'Sent on Approval',
+  Approved: 'Approved / Sold',
+  Returned: 'Returned to Stock',
+  'Buyer Payment': 'Buyer Payment'
+}
+
+/**
+ * Owned-stock counterpart of listMovements: every stock and money movement for the
+ * Natural or Lab Grown lots, newest last. `batchNo` carries the LOT number here, so the
+ * same MovementRow shape (and the same dialog/PDF) serves both sections.
+ */
+export function listOwnedMovements(db: Database.Database, diamondType: DiamondType): MovementRow[] {
+  const businessName = getSettings(db).business_name
+
+  const rows = db
+    .prepare(`SELECT * FROM v_events WHERE module = ? AND voided = 0 ORDER BY date, id`)
+    .all(diamondType) as Record<string, unknown>[]
+
+  const lotByApprovalNo = new Map(
+    (
+      db
+        .prepare(
+          `SELECT a.approval_no, sl.lot_no FROM approvals a JOIN stock_lots sl ON sl.id = a.lot_id WHERE sl.diamond_type = ?`
+        )
+        .all(diamondType) as Array<{ approval_no: string; lot_no: string }>
+    ).map((r) => [r.approval_no, r.lot_no])
+  )
+
+  return rows.map(toEventRow).map((e) => {
+    const { from, to } = ownedMovementFromTo(e, businessName)
+    return {
+      date: e.date,
+      batchNo: e.event === 'Buy' ? e.ref_no : (lotByApprovalNo.get(e.ref_no) ?? e.ref_no),
+      movement: OWNED_MOVEMENT_LABELS[e.event] ?? e.event,
+      from,
+      to,
+      carats_mct: e.carats_mct,
+      rate_paise: e.rate_paise,
+      amount_paise: e.amount_paise
+    }
+  })
+}
+
+function ownedMovementFromTo(event: EventRow, businessName: string): { from: string; to: string } {
+  switch (event.event) {
+    case 'Buy':
+      return { from: event.supplier ?? '—', to: businessName }
+    case 'Send Approval':
+      return { from: businessName, to: event.buyer ?? '—' }
+    case 'Approved':
+      return { from: event.buyer ?? '—', to: event.buyer ?? '—' }
+    case 'Returned':
+    case 'Buyer Payment':
+      return { from: event.buyer ?? '—', to: businessName }
+    default:
+      return { from: '—', to: '—' }
+  }
 }
 
 function belongsToBatch(db: Database.Database, event: EventRow, batchId: number): boolean {

@@ -192,7 +192,12 @@ export function buildTransactionsReportHtml(businessName: string, events: EventR
 }
 
 // ===== 6. Movements Report =====
-export function buildMovementsReportHtml(businessName: string, movements: MovementRow[], batchNo?: string): string {
+export function buildMovementsReportHtml(
+  businessName: string,
+  movements: MovementRow[],
+  batchNo?: string,
+  refHeader = 'Batch No'
+): string {
   const rows = movements
     .map(
       (m) => `<tr>
@@ -210,7 +215,7 @@ export function buildMovementsReportHtml(businessName: string, movements: Moveme
 
   const bodyHtml = `
     <table>
-      <thead><tr><th>Date</th><th>Batch No</th><th>Movement</th><th>From</th><th>To</th><th>Carats</th><th>Rate</th><th>Amount</th></tr></thead>
+      <thead><tr><th>Date</th><th>${escapeHtml(refHeader)}</th><th>Movement</th><th>From</th><th>To</th><th>Carats</th><th>Rate</th><th>Amount</th></tr></thead>
       <tbody>${rows || '<tr><td colspan="8">No movements.</td></tr>'}</tbody>
     </table>
   `

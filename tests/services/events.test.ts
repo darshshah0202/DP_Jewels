@@ -6,7 +6,7 @@ import { createLot } from '../../src/main/services/lots'
 import { createApproval, createApprovalResult } from '../../src/main/services/approvals'
 import { createBatch } from '../../src/main/services/batches'
 import { createInspection, createInspectionResult, createRejectionAction } from '../../src/main/services/inspections'
-import { listAllEvents, listMovements } from '../../src/main/services/events'
+import { listAllEvents, listMovements, listOwnedMovements } from '../../src/main/services/events'
 
 let db: Database.Database
 let cleanup: () => void
@@ -58,6 +58,20 @@ describe('v_events — owned stock', () => {
     const returned = events.find((e) => e.event === 'Returned')!
     expect(returned.carats_mct).toBe(2000)
     expect(returned.amount_paise).toBeNull()
+
+    // Owned movements show the LOT number on every row (not the approval number)
+    const movements = listOwnedMovements(db, 'NATURAL')
+    expect(movements.map((m) => m.movement)).toEqual([
+      'Bought Stock',
+      'Sent on Approval',
+      'Approved / Sold',
+      'Returned to Stock'
+    ])
+    for (const m of movements) expect(m.batchNo).toBe(lot.lot_no)
+    expect(movements[0]).toMatchObject({ from: 'Sup', carats_mct: 5000 })
+    expect(movements[1]).toMatchObject({ to: 'Buy', carats_mct: 5000 })
+    // Lab Grown scope sees none of the Natural lot's movements
+    expect(listOwnedMovements(db, 'LAB_GROWN')).toEqual([])
   })
 })
 

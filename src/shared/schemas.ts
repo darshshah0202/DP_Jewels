@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 export const themeSettingSchema = z.enum(['light', 'dark', 'system'])
 export const diamondTypeSchema = z.enum(['NATURAL', 'LAB_GROWN'])
-export const masterCategorySchema = z.enum(['SHAPE', 'SIZE', 'COLOUR', 'CLARITY', 'STONE_TYPE'])
+export const masterCategorySchema = z.enum(['SHAPE', 'SIZE', 'COLOUR', 'CLARITY', 'STONE_TYPE', 'REMARK'])
 export const partyRoleSchema = z.enum(['SUPPLIER', 'BUYER', 'BOTH'])
 export const rejectionDecisionSchema = z.enum(['KEEP', 'RETURN_TO_SUPPLIER'])
 
@@ -112,7 +112,10 @@ export const lotCreateSchema = z.object({
   purchase_rate_paise: paise,
   purchase_date: isoDate,
   invoice_no: z.string().trim().max(100).optional(),
-  notes
+  notes,
+  // true → the remark (notes) is also saved to the REMARK master list on save.
+  // false/absent → "Custom" one-off remark, stored on this lot only.
+  save_remark_to_list: z.boolean().optional()
 })
 export type LotCreateInput = z.input<typeof lotCreateSchema>
 
@@ -200,7 +203,9 @@ export const batchCreateSchema = z.object({
   total_mct: mct,
   supplier_rate_paise: paise,
   date_received: isoDate,
-  remarks: notes
+  remarks: notes,
+  // Same meaning as on lots: add the remark to the saved REMARK list on save.
+  save_remark_to_list: z.boolean().optional()
 })
 export type BatchCreateInput = z.input<typeof batchCreateSchema>
 
@@ -352,7 +357,12 @@ export const eventListSchema = z.object({
 })
 export type EventListInput = z.input<typeof eventListSchema>
 
-export const movementsListSchema = z.object({ batchId: z.number().int().optional() })
+// batchId → one trading batch; diamondType → owned-stock (lot) movements of that type;
+// neither → all trading batches.
+export const movementsListSchema = z.object({
+  batchId: z.number().int().optional(),
+  diamondType: diamondTypeSchema.optional()
+})
 export type MovementsListInput = z.input<typeof movementsListSchema>
 
 // ===== Dashboard =====

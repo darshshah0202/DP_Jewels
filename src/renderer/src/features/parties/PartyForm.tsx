@@ -14,7 +14,14 @@ interface PartyFormProps {
   diamondType: DiamondType
   party: Party | null
   defaultName?: string
+  /** Trading isn't scoped to one diamond type, so it lets the user pick which party list to add to. */
+  allowTypeChoice?: boolean
 }
+
+const TYPE_OPTIONS: { value: DiamondType; label: string }[] = [
+  { value: 'NATURAL', label: 'Natural' },
+  { value: 'LAB_GROWN', label: 'Lab Grown' }
+]
 
 const ROLE_OPTIONS: { value: PartyRole; label: string }[] = [
   { value: 'SUPPLIER', label: 'Supplier' },
@@ -22,27 +29,29 @@ const ROLE_OPTIONS: { value: PartyRole; label: string }[] = [
   { value: 'BOTH', label: 'Both' }
 ]
 
-export function PartyForm({ open, onOpenChange, diamondType, party, defaultName }: PartyFormProps): React.JSX.Element {
+export function PartyForm({ open, onOpenChange, diamondType, party, defaultName, allowTypeChoice }: PartyFormProps): React.JSX.Element {
   const queryClient = useQueryClient()
   const isEdit = party !== null
 
   const [name, setName] = useState('')
   const [role, setRole] = useState<PartyRole>('SUPPLIER')
   const [phone, setPhone] = useState('')
+  const [type, setType] = useState<DiamondType>(diamondType)
 
   useEffect(() => {
     if (open) {
       setName(party?.name ?? defaultName ?? '')
       setRole(party?.role ?? 'SUPPLIER')
       setPhone(party?.phone ?? '')
+      setType(party?.diamond_type ?? diamondType)
     }
-  }, [open, party, defaultName])
+  }, [open, party, defaultName, diamondType])
 
   const mutation = useMutation({
     mutationFn: () =>
       isEdit
         ? unwrap(window.api.parties.update({ id: party!.id, name, role, phone }))
-        : unwrap(window.api.parties.create({ diamond_type: diamondType, name, role, phone })),
+        : unwrap(window.api.parties.create({ diamond_type: type, name, role, phone })),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['parties'] })
       toast.success(isEdit ? 'Party updated' : 'Party added')
@@ -58,9 +67,29 @@ export function PartyForm({ open, onOpenChange, diamondType, party, defaultName 
       <SheetContent widthClassName="w-[480px]">
         <SheetHeader>
           <SheetTitle>{isEdit ? `Edit ${party!.name}` : 'Add party'}</SheetTitle>
-          <SheetDescription>{diamondType === 'NATURAL' ? 'Natural Diamonds' : 'Lab Grown Diamonds'}</SheetDescription>
+          <SheetDescription>{type === 'NATURAL' ? 'Natural Diamonds' : 'Lab Grown Diamonds'}</SheetDescription>
         </SheetHeader>
         <SheetBody className="space-y-4">
+          {allowTypeChoice && !isEdit && (
+            <div className="space-y-1.5">
+              <Label>Diamond type</Label>
+              <div className="flex gap-1 rounded-lg border border-border bg-surface-2 p-1">
+                {TYPE_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setType(opt.value)}
+                    className={
+                      'flex-1 rounded-md py-1.5 text-sm font-medium transition-colors ' +
+                      (type === opt.value ? 'bg-surface text-accent shadow-sm' : 'text-text-muted hover:text-text')
+                    }
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="party-name">Name</Label>
             <Input id="party-name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />

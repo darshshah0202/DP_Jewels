@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { ColumnDef, VisibilityState } from '@tanstack/react-table'
-import { ArrowLeftRight, ClipboardCheck, Columns3, History, IndianRupee, Plus, RefreshCcw, Search, Send, UserPlus, Wallet } from 'lucide-react'
+import { ArrowLeftRight, Columns3, Search } from 'lucide-react'
 import { PageHeader } from '../../components/PageHeader'
+import { StockActionBar } from '../../components/StockActionBar'
 import { EmptyState } from '../../components/EmptyState'
 import { DataTable } from '../../components/DataTable'
 import { KpiCard } from '../../components/KpiCard'
@@ -142,32 +143,18 @@ export function TradingPage(): React.JSX.Element {
         title="Trading"
         subtitle="Consignment stock received from suppliers and sent for inspection."
         actions={
-          <>
-            <Button variant="secondary" onClick={() => setAddPartyOpen(true)}>
-              <UserPlus size={15} /> Add Party
-            </Button>
-            <Button variant="secondary" onClick={() => setSupplierPaymentOpen(true)}>
-              <Wallet size={15} /> Supplier Payment
-            </Button>
-            <Button variant="secondary" onClick={() => setBuyerPaymentOpen(true)}>
-              <IndianRupee size={15} /> Buyer Payment
-            </Button>
-            <Button variant="secondary" onClick={() => setHandleRejectedOpen(true)}>
-              <RefreshCcw size={15} /> Handle Rejected
-            </Button>
-            <Button variant="secondary" onClick={() => setRecordResultOpen(true)}>
-              <ClipboardCheck size={15} /> Record Result
-            </Button>
-            <Button variant="secondary" onClick={() => setSendInspectionOpen(true)}>
-              <Send size={15} /> Send Inspection
-            </Button>
-            <Button variant="secondary" onClick={() => setMovementsOpen(true)}>
-              <History size={15} /> Movements
-            </Button>
-            <Button onClick={() => setReceiveOpen(true)}>
-              <Plus size={15} /> Receive Stock
-            </Button>
-          </>
+          <StockActionBar
+            actions={{
+              addParty: { onClick: () => setAddPartyOpen(true) },
+              supplierPayment: { onClick: () => setSupplierPaymentOpen(true) },
+              buyerPayment: { onClick: () => setBuyerPaymentOpen(true) },
+              handleRejected: { onClick: () => setHandleRejectedOpen(true) },
+              recordResult: { onClick: () => setRecordResultOpen(true) },
+              send: { onClick: () => setSendInspectionOpen(true), label: 'Send Inspection' },
+              movements: { onClick: () => setMovementsOpen(true) },
+              create: { onClick: () => setReceiveOpen(true), label: 'Receive Stock' }
+            }}
+          />
         }
       />
 
@@ -231,7 +218,7 @@ export function TradingPage(): React.JSX.Element {
       <SendInspectionForm open={sendInspectionOpen} onOpenChange={setSendInspectionOpen} />
       <RecordInspectionResultForm open={recordResultOpen} onOpenChange={setRecordResultOpen} />
       <HandleRejectedForm open={handleRejectedOpen} onOpenChange={setHandleRejectedOpen} />
-      <PartyForm open={addPartyOpen} onOpenChange={setAddPartyOpen} diamondType="NATURAL" party={null} />
+      <PartyForm open={addPartyOpen} onOpenChange={setAddPartyOpen} diamondType="NATURAL" party={null} allowTypeChoice />
       <SupplierPaymentForm open={supplierPaymentOpen} onOpenChange={setSupplierPaymentOpen} />
       <BuyerPaymentForm open={buyerPaymentOpen} onOpenChange={setBuyerPaymentOpen} scope="TRADING" />
       <BatchDrawer batchId={openBatchId} onOpenChange={(open) => !open && setOpenBatchId(null)} />
