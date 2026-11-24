@@ -1,6 +1,8 @@
 import { app, dialog } from 'electron'
 import path from 'node:path'
 import fs from 'node:fs'
+// Plain constant, no side effects: importing it here doesn't touch `app` before setPath.
+import { APP_NAME } from '@shared/appName'
 
 export const APP_ROOT = app.isPackaged
   ? path.dirname(process.execPath) // e.g. E:\DiamondInventory or C:\DP Jewels
@@ -31,7 +33,7 @@ process.on('uncaughtException', (error) => {
     // logging is best effort
   }
   dialog.showErrorBox(
-    'Diamond Inventory',
+    APP_NAME,
     'Sorry, the app ran into a problem and has to close.\n\n' +
       'Please open it again. If this keeps happening, contact the person who set up this computer.'
   )

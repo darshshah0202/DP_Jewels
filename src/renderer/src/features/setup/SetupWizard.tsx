@@ -8,6 +8,7 @@ import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { Label } from '../../components/ui/label'
 import { unwrap, ApiCallError } from '../../lib/api'
+import { APP_NAME } from '@shared/appName'
 
 const setupFormSchema = z
   .object({
@@ -69,7 +70,7 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }): React.J
             <Gem size={18} />
           </div>
           <div>
-            <p className="text-[15px] font-semibold">Diamond Inventory</p>
+            <p className="text-[15px] font-semibold">{APP_NAME}</p>
             <p className="text-xs text-text-muted">Step {step} of 2</p>
           </div>
         </div>

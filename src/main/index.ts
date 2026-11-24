@@ -9,6 +9,7 @@ import { registerIpcHandlers } from './ipc'
 import { startDriveWatch } from './driveWatch'
 import { checkDriveType } from './driveType'
 import { backupIfStale, backupNow, listBackups } from './backup'
+import { APP_NAME } from '@shared/appName'
 
 const isDev = !app.isPackaged
 
@@ -28,7 +29,7 @@ function assertDataDirWritable(): void {
     fs.unlinkSync(probe)
   } catch {
     dialog.showErrorBox(
-      'Diamond Inventory',
+      APP_NAME,
       `The app can't save to its data folder:\n${DATA_DIR}\n\n` +
         'If the app is on a pen drive, check that the drive is plugged in and not write-protected. ' +
         'The app will now close.'
@@ -47,7 +48,7 @@ function offerStartupRestore(): boolean {
   const backups = listBackups()
   if (backups.length === 0) {
     dialog.showErrorBox(
-      'Diamond Inventory',
+      APP_NAME,
       'The database failed its integrity check and no backup exists to restore from. The app will now close.'
     )
     return false
@@ -120,12 +121,12 @@ app.whenReady().then(() => {
         try {
           return openDatabase()
         } catch {
-          dialog.showErrorBox('Diamond Inventory', 'The restored backup also failed its integrity check. The app will now close.')
+          dialog.showErrorBox(APP_NAME, 'The restored backup also failed its integrity check. The app will now close.')
           return null
         }
       }
       if (!(error instanceof DatabaseDamagedError)) {
-        dialog.showErrorBox('Diamond Inventory', 'Could not open the database. The app will now close.')
+        dialog.showErrorBox(APP_NAME, 'Could not open the database. The app will now close.')
       }
       return null
     }
@@ -142,7 +143,7 @@ app.whenReady().then(() => {
   } catch (error) {
     console.error(error)
     dialog.showErrorBox(
-      'Diamond Inventory',
+      APP_NAME,
       'The app could not prepare its database, so it has to close. Your data has not been changed.\n\n' +
         'Contact the person who set up this computer.'
     )

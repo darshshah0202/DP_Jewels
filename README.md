@@ -1,4 +1,4 @@
-# Diamond Inventory
+# DP Jewels
 
 An offline Windows desktop app for managing diamond stock in carats. It covers natural and lab-grown diamonds, owned stock sent on approval, and consignment trading with suppliers and buyers.
 

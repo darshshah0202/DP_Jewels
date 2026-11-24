@@ -117,3 +117,13 @@ Owner's answers on 2026-11-24 decided the open points below.
 - **The kit works when extracted from a downloaded zip.** `Setup DP Jewels.bat` first runs `Unblock-File` over every file in its folder, then runs `setup.ps1` with `-ExecutionPolicy Bypass`. The folder is passed through an environment variable to avoid cmd quoting problems. `setup.ps1` unblocks the kit again, in case it is run directly, and still unblocks the installed program files. Tested by adding `Zone.Identifier` (ZoneId=3) streams to kit files: both steps remove them, and the installed exe has none.
 - **Second backup folder** (settings key `backup_mirror_dir`, set in Settings → Backup & Restore). Every `backupNow` also copies its file there. This covers automatic, manual, quit, pre-restore and pre-reset backups. The folder is chosen with a native folder picker (`backup:chooseMirrorFolder`), so the renderer never sends a raw path. `backup:clearMirrorFolder` removes it. If the folder is unset or missing, the copy is skipped quietly and Settings shows "Folder not found, copies skipped". Pruning keeps the newest 30, and it only touches files named like the app's own backups (`diamond-YYYYMMDD-HHmmss.db`), so other files in a shared USB or cloud folder are never deleted. The copy logic is a pure module (`services/backupMirror.ts`) so it can be unit-tested without Electron.
 - **Remarks are shown in the lot and batch detail drawers** (with "—" when empty). They also appear in the Stock Report (a new last column), the Lot Statement and the Batch Statement PDFs, HTML-escaped. The Movements and Transactions reports are unchanged.
+- **The name the user sees is now "DP Jewels"** (`src/shared/appName.ts`, `APP_NAME`). It appears in the sidebar, the window title (`index.html`), the setup wizard, Settings → About (new "App" row), every native message box and the Save-a-copy file filter. These are deliberately unchanged, because they decide where data lives or how an install is found:
+  - `appId` (`com.diamondinventory.app`)
+  - the `data\` folder layout and `data\electron` userData (set explicitly in `paths.ts`, not taken from the name)
+  - the `diamond.db` and `diamond-YYYYMMDD-HHmmss.db` file names
+  - the single-instance lock (it lives in userData)
+  - the pen-drive folder `DiamondInventory\` used by `npm run usb`
+  - the npm package name `diamond-inventory`
+  - the `diamond-inventory:theme` localStorage key
+
+  None of these was derived from the product name, so nothing had to be hard-coded to keep it. The PDF header shows the business name and the footer shows "Page X of Y". Export file names use document numbers. None of these ever contained the app name, so they are unchanged.

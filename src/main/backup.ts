@@ -8,6 +8,7 @@ import { IpcError } from './ipcResult'
 import { verifyStoredPassword } from './auth'
 import { getSetting, setSetting } from './services/settings'
 import { nowIso } from './util'
+import { APP_NAME } from '@shared/appName'
 import { copyBackupToMirror, isUsableFolder } from './services/backupMirror'
 
 const KEEP_COUNT = 30
@@ -132,7 +133,7 @@ export async function saveCopyAs(db: Database.Database): Promise<string | null> 
   const result = await dialog.showSaveDialog({
     title: 'Save a copy of the database',
     defaultPath: path.join(app.getPath('documents'), fresh.fileName),
-    filters: [{ name: 'Diamond Inventory Database', extensions: ['db'] }]
+    filters: [{ name: `${APP_NAME} database`, extensions: ['db'] }]
   })
   if (result.canceled || !result.filePath) return null
   fs.copyFileSync(fresh.path, result.filePath)

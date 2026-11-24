@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { PRIMARY_NAV, SECONDARY_NAV, type PageId } from '../lib/nav'
+import { APP_NAME } from '@shared/appName'
 
 const ICONS: Record<PageId, LucideIcon> = {
   dashboard: LayoutDashboard,
@@ -89,7 +90,7 @@ export function Sidebar({
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-fg">
           <Gem size={18} />
         </div>
-        {!collapsed && <span className="truncate text-[15px] font-semibold">Diamond Inventory</span>}
+        {!collapsed && <span className="truncate text-[15px] font-semibold">{APP_NAME}</span>}
       </div>
 
       <nav className="flex-1 space-y-1 overflow-y-auto px-3">
