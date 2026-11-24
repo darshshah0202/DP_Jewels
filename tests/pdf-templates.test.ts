@@ -158,6 +158,21 @@ describe('PDF report templates', () => {
     expect(html).toContain('₹2,000.00') // total amount
   })
 
+  it('stock report, lot statement and batch statement show remarks (escaped)', () => {
+    const lot = {
+      id: 1, lot_no: 'NAT-1', diamond_type: 'NATURAL', supplier_id: 1, supplier_name: 'A', shape: 'Round',
+      size: '0.03', colour: null, clarity: null, stone_type: null, carats_mct: 1000, pieces: null,
+      purchase_rate_paise: 100000, purchase_amount_paise: 100000, purchase_date: '2026-01-01', invoice_no: null,
+      notes: 'Good <lustre>', created_at: '', updated_at: '', voided_at: null, void_reason: null,
+      balances: { sent: 0, approved: 0, returned: 0, available: 1000, in_approval: 0, sold: 0, profit_paise: 0, status: 'IN_STOCK' }
+    } as StockLotWithBalances
+    const stock = buildStockReportHtml('DP Jewels', 'NATURAL', [lot])
+    expect(stock).toContain('<th>Remarks</th>')
+    expect(stock).toContain('Good &lt;lustre&gt;')
+    expect(buildLotStatementHtml('DP Jewels', lot)).toContain('Good &lt;lustre&gt;')
+    expect(buildBatchStatementHtml('DP Jewels', { ...batch, remarks: 'On memo' }, [])).toContain('On memo')
+  })
+
   it('transactions report never shows an internal event id or table name', () => {
     const event: EventRow = {
       id: 'lot-buy-1',

@@ -41,7 +41,8 @@ export function buildBatchStatementHtml(
       ['Shape / Size', `${escapeHtml(batch.shape)} / ${escapeHtml(batch.size)}`],
       ['Date Received', formatDate(batch.date_received)],
       ['Total', formatCarats(batch.total_mct)],
-      ['Supplier Rate', `${formatINR(batch.supplier_rate_paise)}/ct`]
+      ['Supplier Rate', `${formatINR(batch.supplier_rate_paise)}/ct`],
+      ['Remarks', batch.remarks ? escapeHtml(batch.remarks) : '—']
     ])}
     <div class="section-title">Balances</div>
     ${kv([
@@ -108,7 +109,8 @@ export function buildLotStatementHtml(businessName: string, lot: StockLotWithBal
       ['Shape / Size', `${escapeHtml(lot.shape)} / ${escapeHtml(lot.size)}`],
       ['Purchase Date', formatDate(lot.purchase_date)],
       ['Purchase Rate', `${formatINR(lot.purchase_rate_paise)}/ct`],
-      ['Purchase Amount', formatINR(lot.purchase_amount_paise)]
+      ['Purchase Amount', formatINR(lot.purchase_amount_paise)],
+      ['Remarks', lot.notes ? escapeHtml(lot.notes) : '—']
     ])}
     <div class="section-title">Balances</div>
     ${kv([
@@ -142,15 +144,16 @@ export function buildStockReportHtml(
         <td class="num">${formatCarats(l.carats_mct)}</td>
         <td class="num">${formatCarats(l.balances.available)}</td>
         <td class="num">${formatINR(l.purchase_amount_paise)}</td>
+        <td>${l.notes ? escapeHtml(l.notes) : '—'}</td>
       </tr>`
     })
     .join('')
 
   const bodyHtml = `
     <table>
-      <thead><tr><th>Lot No</th><th>Date</th><th>Supplier</th><th>Shape</th><th>Size</th><th>Total</th><th>Available</th><th>Amount</th></tr></thead>
-      <tbody>${rows || '<tr><td colspan="8">No stock.</td></tr>'}</tbody>
-      <tfoot class="totals"><tr><td colspan="5">Total</td><td class="num">${formatCarats(totalCarats)}</td><td></td><td class="num">${formatINR(totalAmount)}</td></tr></tfoot>
+      <thead><tr><th>Lot No</th><th>Date</th><th>Supplier</th><th>Shape</th><th>Size</th><th>Total</th><th>Available</th><th>Amount</th><th>Remarks</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="9">No stock.</td></tr>'}</tbody>
+      <tfoot class="totals"><tr><td colspan="5">Total</td><td class="num">${formatCarats(totalCarats)}</td><td></td><td class="num">${formatINR(totalAmount)}</td><td></td></tr></tfoot>
     </table>
   `
   return renderReportShell({

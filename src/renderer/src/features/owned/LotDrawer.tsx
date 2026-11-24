@@ -148,6 +148,8 @@ export function LotDrawer({
                       <span className="text-right">{lot.invoice_no}</span>
                     </>
                   )}
+                  <span className="text-text-muted">Remarks</span>
+                  <span className="whitespace-pre-wrap break-words text-right">{lot.notes || '—'}</span>
                   <span className="text-text-muted">Profit</span>
                   <span className="text-right tabular font-medium">{formatINR(lot.balances.profit_paise)}</span>
                 </div>
