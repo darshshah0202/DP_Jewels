@@ -8,8 +8,12 @@ import { IpcError } from './ipcResult'
 import { verifyStoredPassword } from './auth'
 import { getSetting, setSetting } from './services/settings'
 import { nowIso } from './util'
+import { copyBackupToMirror, isUsableFolder } from './services/backupMirror'
 
 const KEEP_COUNT = 30
+
+/** settings key: optional second folder (USB drive, OneDrive/Google Drive folder) that also gets every backup. */
+export const MIRROR_SETTING = 'backup_mirror_dir'
 
 function timestampName(): string {
   const d = new Date()
@@ -33,13 +37,35 @@ export async function backupNow(db: Database.Database): Promise<BackupInfo> {
   const destPath = path.join(BACKUP_DIR, fileName)
   await db.backup(destPath)
   pruneOldBackups()
+  // Second copy; skipped quietly when not set or the folder is missing (drive unplugged).
+  copyBackupToMirror(destPath, getSetting(db, MIRROR_SETTING), KEEP_COUNT)
   setSetting(db, 'last_backup_at', nowIso())
   const stats = fs.statSync(destPath)
   return { fileName, path: destPath, sizeBytes: stats.size, createdAt: nowIso() }
 }
 
 export function getBackupStatus(db: Database.Database): BackupStatus {
-  return { lastBackupAt: getSetting(db, 'last_backup_at') }
+  const mirrorDir = getSetting(db, MIRROR_SETTING) || null
+  return { lastBackupAt: getSetting(db, 'last_backup_at'), mirrorDir, mirrorAvailable: isUsableFolder(mirrorDir) }
+}
+
+/** Opens a folder picker for the second backup folder. Returns null if cancelled. */
+export async function chooseMirrorFolder(db: Database.Database): Promise<string | null> {
+  const result = await dialog.showOpenDialog({
+    title: 'Choose a second backup folder',
+    properties: ['openDirectory', 'createDirectory']
+  })
+  if (result.canceled || result.filePaths.length === 0) return null
+  const dir = result.filePaths[0]
+  if (path.resolve(dir).toLowerCase() === path.resolve(BACKUP_DIR).toLowerCase()) {
+    throw new IpcError('VALIDATION', "Choose a folder other than the app's own backups folder")
+  }
+  setSetting(db, MIRROR_SETTING, dir)
+  return dir
+}
+
+export function clearMirrorFolder(db: Database.Database): void {
+  setSetting(db, MIRROR_SETTING, '')
 }
 
 export function listBackups(): BackupInfo[] {

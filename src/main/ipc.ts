@@ -144,7 +144,15 @@ import {
 import { listEvents, listMovements, listOwnedMovements } from './services/events'
 import { getDashboardOverview } from './services/dashboard'
 import { listAuditLog } from './services/audit'
-import { backupNow, getBackupStatus, listBackups, restoreFromBackup, saveCopyAs } from './backup'
+import {
+  backupNow,
+  chooseMirrorFolder,
+  clearMirrorFolder,
+  getBackupStatus,
+  listBackups,
+  restoreFromBackup,
+  saveCopyAs
+} from './backup'
 import { resetData } from './services/reset'
 import {
   exportBatchStatement,
@@ -479,6 +487,16 @@ export function registerIpcHandlers(db: Database.Database, mainWindow: BrowserWi
     const input = backupRestoreSchema.parse(payload)
     await restoreFromBackup(db, input.fileName, input.password)
     return true
+  })
+
+  handle('backup:chooseMirrorFolder', async () => {
+    await chooseMirrorFolder(db)
+    return getBackupStatus(db)
+  })
+
+  handle('backup:clearMirrorFolder', () => {
+    clearMirrorFolder(db)
+    return getBackupStatus(db)
   })
 
   handle('backup:saveCopyAs', async () => {

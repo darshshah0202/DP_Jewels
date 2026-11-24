@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Clock, Download, HardDriveDownload, RefreshCw } from 'lucide-react'
+import { AlertTriangle, Clock, Download, FolderSync, HardDriveDownload, RefreshCw, X } from 'lucide-react'
 import { Button } from '../../components/ui/button'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { unwrap, ApiCallError } from '../../lib/api'
@@ -38,6 +38,23 @@ export function BackupRestoreSettings(): React.JSX.Element {
     onError: (error) => toast.error(error instanceof ApiCallError ? error.message : 'Could not save a copy')
   })
 
+  const chooseMirrorMutation = useMutation({
+    mutationFn: () => unwrap(window.api.backup.chooseMirrorFolder()),
+    onSuccess: (status) => {
+      queryClient.setQueryData(['backup-status'], status)
+      if (status.mirrorDir) toast.success('Second backup folder set. The next backup will be copied there too.')
+    },
+    onError: (error) => toast.error(error instanceof ApiCallError ? error.message : 'Could not set the folder')
+  })
+
+  const clearMirrorMutation = useMutation({
+    mutationFn: () => unwrap(window.api.backup.clearMirrorFolder()),
+    onSuccess: (status) => {
+      queryClient.setQueryData(['backup-status'], status)
+      toast.success('Second backup folder removed')
+    }
+  })
+
   const restoreMutation = useMutation({
     mutationFn: (password: string) =>
       unwrap(window.api.backup.restore({ fileName: restoreTarget!.fileName, password })),
@@ -50,6 +67,8 @@ export function BackupRestoreSettings(): React.JSX.Element {
 
   const backups = listQuery.data ?? []
   const lastBackupAt = statusQuery.data?.lastBackupAt
+  const mirrorDir = statusQuery.data?.mirrorDir ?? null
+  const mirrorAvailable = statusQuery.data?.mirrorAvailable ?? false
 
   return (
     <div className="max-w-2xl space-y-5">
@@ -72,6 +91,54 @@ export function BackupRestoreSettings(): React.JSX.Element {
             <RefreshCw size={14} /> Backup now
           </Button>
         </div>
+      </div>
+
+      <div className="space-y-3 rounded-xl border border-border p-4">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h4 className="text-sm font-semibold">Second backup folder</h4>
+            <p className="mt-0.5 text-xs text-text-muted">
+              Every backup is also copied here, for example to a USB drive or a OneDrive / Google Drive folder. If the
+              folder is missing (drive unplugged), that copy is skipped. The newest 30 copies are kept.
+            </p>
+          </div>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="shrink-0"
+            onClick={() => chooseMirrorMutation.mutate()}
+            disabled={chooseMirrorMutation.isPending}
+          >
+            <FolderSync size={14} /> {mirrorDir ? 'Change…' : 'Choose folder…'}
+          </Button>
+        </div>
+        {mirrorDir ? (
+          <div className="flex items-center justify-between gap-3 rounded-lg bg-surface-2 px-3 py-2 text-sm">
+            <span className="min-w-0 truncate" title={mirrorDir}>
+              {mirrorDir}
+            </span>
+            <div className="flex shrink-0 items-center gap-2">
+              {!mirrorAvailable && (
+                <span className="flex items-center gap-1 text-xs text-warning">
+                  <AlertTriangle size={13} /> Folder not found, copies skipped
+                </span>
+              )}
+              <button
+                type="button"
+                aria-label="Remove second backup folder"
+                onClick={() => clearMirrorMutation.mutate()}
+                className="rounded p-1 text-text-muted hover:bg-surface hover:text-text"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs text-text-muted">Not set.</p>
+        )}
+        {mirrorDir && (
+          <p className="text-xs text-text-muted">These copies are stored outside the app&apos;s own folder.</p>
+        )}
       </div>
 
       <div>

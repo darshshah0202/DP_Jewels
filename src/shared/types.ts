@@ -478,4 +478,8 @@ export interface BackupInfo {
 
 export interface BackupStatus {
   lastBackupAt: string | null
+  /** Second backup folder, or null when not set */
+  mirrorDir: string | null
+  /** False when the second folder is set but missing right now (e.g. USB drive unplugged) */
+  mirrorAvailable: boolean
 }

@@ -58,6 +58,8 @@ If the app is still open, setup stops and asks you to close it first.
 | PDF exports | `C:\DP Jewels\data\exports\` |
 | Error log (for you, if startup fails) | `C:\DP Jewels\data\electron\logs\error.log` |
 
+**Second backup folder (recommended):** in the app, open **Settings → Backup & Restore → Second backup folder → Choose folder…**. Pick a USB drive or a OneDrive / Google Drive folder. Every backup is then also copied there, and the newest 30 copies are kept. If the folder is missing, for example because the USB drive is unplugged, the copy is skipped without an error and Settings shows "Folder not found".
+
 To back up by hand, close the app and copy the whole `C:\DP Jewels\data` folder somewhere safe. Inside the app, **Settings → Backup & Restore → Save a copy to…** saves a copy of the database to any folder, such as a pen drive.
 
 To move to a new PC, run setup there, then close the app and copy your saved `data` folder over `C:\DP Jewels\data`.

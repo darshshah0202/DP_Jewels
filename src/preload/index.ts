@@ -240,7 +240,9 @@ const api = {
     list: (): Promise<ApiResult<BackupInfo[]>> => ipcRenderer.invoke('backup:list'),
     restore: (payload: BackupRestoreInput): Promise<ApiResult<boolean>> =>
       ipcRenderer.invoke('backup:restore', payload),
-    saveCopyAs: (): Promise<ApiResult<string | null>> => ipcRenderer.invoke('backup:saveCopyAs')
+    saveCopyAs: (): Promise<ApiResult<string | null>> => ipcRenderer.invoke('backup:saveCopyAs'),
+    chooseMirrorFolder: (): Promise<ApiResult<BackupStatus>> => ipcRenderer.invoke('backup:chooseMirrorFolder'),
+    clearMirrorFolder: (): Promise<ApiResult<BackupStatus>> => ipcRenderer.invoke('backup:clearMirrorFolder')
   },
   data: {
     reset: (payload: DataResetInput): Promise<ApiResult<boolean>> => ipcRenderer.invoke('data:reset', payload)
