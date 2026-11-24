@@ -20,8 +20,16 @@ const RECORD_COLUMNS: Record<MasterCategory, Array<{ table: string; column: stri
     { table: 'stock_lots', column: 'clarity' },
     { table: 'trading_batches', column: 'clarity' }
   ],
-  STONE_TYPE: [{ table: 'stock_lots', column: 'stone_type' }]
+  STONE_TYPE: [{ table: 'stock_lots', column: 'stone_type' }],
+  REMARK: [
+    { table: 'stock_lots', column: 'notes' },
+    { table: 'trading_batches', column: 'remarks' }
+  ]
 }
+
+// Records store remarks as plain text, so deleting a saved remark from the list
+// never changes them — deletion is always allowed for these categories.
+const DELETABLE_WHILE_USED: ReadonlySet<MasterCategory> = new Set(['REMARK'])
 
 function toMasterOption(row: Record<string, unknown>): MasterOption {
   return {
@@ -71,6 +79,25 @@ export function resolveAndUpsertMasterValue(
   ).run(category, trimmed, maxOrder.m + 1, nowIso())
 
   return trimmed
+}
+
+/**
+ * Resolves the remark text for a lot/batch write.
+ * - undefined → field not being changed (update paths)
+ * - empty/blank → null (remarks are optional)
+ * - saveToList → stored in the REMARK list too (deduped case-insensitively; the
+ *   existing spelling is reused), exactly like a new Size
+ * - otherwise → a "Custom" one-off remark, kept on the record only
+ */
+export function resolveRemark(
+  db: Database.Database,
+  text: string | null | undefined,
+  saveToList: boolean | undefined
+): string | null | undefined {
+  if (text === undefined) return undefined
+  const trimmed = (text ?? '').trim()
+  if (!trimmed) return null
+  return saveToList ? resolveAndUpsertMasterValue(db, 'REMARK', trimmed) : trimmed
 }
 
 export function createMasterOption(
@@ -181,7 +208,7 @@ export function deleteMasterOption(db: Database.Database, id: number): void {
   const category = current.category as MasterCategory
   const value = current.value as string
 
-  for (const { table, column } of RECORD_COLUMNS[category]) {
+  for (const { table, column } of DELETABLE_WHILE_USED.has(category) ? [] : RECORD_COLUMNS[category]) {
     const used = db
       .prepare(`SELECT 1 FROM ${table} WHERE ${column} = ? COLLATE NOCASE LIMIT 1`)
       .get(value)

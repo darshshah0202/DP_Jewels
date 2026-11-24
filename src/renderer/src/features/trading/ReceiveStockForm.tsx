@@ -3,13 +3,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '../../components/ui/sheet'
 import { Button } from '../../components/ui/button'
-import { Input } from '../../components/ui/input'
 import { Label } from '../../components/ui/label'
 import { CaratInput } from '../../components/CaratInput'
 import { MoneyInput } from '../../components/MoneyInput'
 import { DateInput } from '../../components/DateInput'
 import { CreatableCombobox } from '../../components/CreatableCombobox'
 import { PartyPicker } from '../../components/PartyPicker'
+import { RemarkSelect, EMPTY_REMARK, type RemarkValue } from '../../components/RemarkSelect'
 import { todayIso } from '../../lib/dates'
 import { unwrap, ApiCallError } from '../../lib/api'
 import { showUndoToast } from '../../lib/undoToast'
@@ -36,7 +36,7 @@ export function ReceiveStockForm({
   const [totalMct, setTotalMct] = useState<number | null>(null)
   const [date, setDate] = useState(todayIso())
   const [ratePaise, setRatePaise] = useState<number | null>(null)
-  const [remarks, setRemarks] = useState('')
+  const [remark, setRemark] = useState<RemarkValue>(EMPTY_REMARK)
 
   useEffect(() => {
     if (open) {
@@ -49,7 +49,7 @@ export function ReceiveStockForm({
       setTotalMct(null)
       setDate(todayIso())
       setRatePaise(null)
-      setRemarks('')
+      setRemark(EMPTY_REMARK)
     }
   }, [open, defaultDiamondType])
 
@@ -74,7 +74,8 @@ export function ReceiveStockForm({
           total_mct: totalMct!,
           supplier_rate_paise: ratePaise!,
           date_received: date,
-          remarks: remarks || undefined
+          remarks: remark.text.trim() || undefined,
+          save_remark_to_list: remark.saveToList
         })
       ),
     onSuccess: (batch) => {
@@ -172,8 +173,8 @@ export function ReceiveStockForm({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="receive-remarks">Remarks</Label>
-            <Input id="receive-remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} />
+            <Label htmlFor="receive-remarks">Remarks (optional)</Label>
+            <RemarkSelect id="receive-remarks" value={remark} onChange={setRemark} />
           </div>
         </SheetBody>
         <SheetFooter>

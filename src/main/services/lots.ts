@@ -5,7 +5,7 @@ import { amount } from '@shared/units'
 import { IpcError } from '../ipcResult'
 import { nowIso } from '../util'
 import { nextDocumentNumber } from './numbering'
-import { resolveAndUpsertMasterValue } from './masters'
+import { resolveAndUpsertMasterValue, resolveRemark } from './masters'
 import { loadAndAssertLotInvariants } from './balances'
 import { writeAudit } from './audit'
 
@@ -114,6 +114,7 @@ export function createLot(db: Database.Database, input: LotCreateInput): StockLo
     const colour = resolveAndUpsertMasterValue(db, 'COLOUR', input.colour)
     const clarity = resolveAndUpsertMasterValue(db, 'CLARITY', input.clarity)
     const stoneType = resolveAndUpsertMasterValue(db, 'STONE_TYPE', input.stone_type)
+    const notes = resolveRemark(db, input.notes, input.save_remark_to_list) ?? null
 
     const lotNo = nextDocumentNumber(db, input.diamond_type === 'NATURAL' ? 'NAT' : 'LAB', input.purchase_date)
     const purchaseAmount = amount(input.carats_mct, input.purchase_rate_paise)
@@ -142,7 +143,7 @@ export function createLot(db: Database.Database, input: LotCreateInput): StockLo
         purchaseAmount,
         input.purchase_date,
         input.invoice_no ?? null,
-        input.notes ?? null,
+        notes,
         now,
         now
       )
@@ -207,7 +208,8 @@ export function updateLot(db: Database.Database, input: LotUpdateInput): StockLo
     }
     if (input.purchase_date !== undefined) set('purchase_date', input.purchase_date)
     if (input.invoice_no !== undefined) set('invoice_no', input.invoice_no)
-    if (input.notes !== undefined) set('notes', input.notes)
+    const notes = resolveRemark(db, input.notes, input.save_remark_to_list)
+    if (notes !== undefined) set('notes', notes)
     set('updated_at', nowIso())
 
     db.prepare(`UPDATE stock_lots SET ${fields.join(', ')} WHERE id = ?`).run(...values, input.id)

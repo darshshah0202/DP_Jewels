@@ -10,6 +10,7 @@ import { MoneyInput } from '../../components/MoneyInput'
 import { DateInput } from '../../components/DateInput'
 import { CreatableCombobox } from '../../components/CreatableCombobox'
 import { PartyPicker } from '../../components/PartyPicker'
+import { RemarkSelect, EMPTY_REMARK, remarkFromStored, type RemarkValue } from '../../components/RemarkSelect'
 import { todayIso } from '../../lib/dates'
 import { unwrap, ApiCallError } from '../../lib/api'
 import { showUndoToast } from '../../lib/undoToast'
@@ -39,7 +40,7 @@ export function AddStockForm({ open, onOpenChange, diamondType, lot = null }: Ad
   const [date, setDate] = useState(todayIso())
   const [ratePaise, setRatePaise] = useState<number | null>(null)
   const [invoiceNo, setInvoiceNo] = useState('')
-  const [notes, setNotes] = useState('')
+  const [remark, setRemark] = useState<RemarkValue>(EMPTY_REMARK)
 
   useEffect(() => {
     if (open) {
@@ -54,7 +55,7 @@ export function AddStockForm({ open, onOpenChange, diamondType, lot = null }: Ad
       setDate(lot?.purchase_date ?? todayIso())
       setRatePaise(lot?.purchase_rate_paise ?? null)
       setInvoiceNo(lot?.invoice_no ?? '')
-      setNotes(lot?.notes ?? '')
+      setRemark(remarkFromStored(lot?.notes))
     }
   }, [open, lot])
 
@@ -83,7 +84,8 @@ export function AddStockForm({ open, onOpenChange, diamondType, lot = null }: Ad
               purchase_rate_paise: ratePaise!,
               purchase_date: date,
               invoice_no: invoiceNo || undefined,
-              notes: notes || undefined
+              notes: remark.text.trim(),
+              save_remark_to_list: remark.saveToList
             })
           )
         : unwrap(
@@ -100,7 +102,8 @@ export function AddStockForm({ open, onOpenChange, diamondType, lot = null }: Ad
               purchase_rate_paise: ratePaise!,
               purchase_date: date,
               invoice_no: invoiceNo || undefined,
-              notes: notes || undefined
+              notes: remark.text.trim() || undefined,
+              save_remark_to_list: remark.saveToList
             })
           ),
     onSuccess: (savedLot) => {
@@ -209,8 +212,8 @@ export function AddStockForm({ open, onOpenChange, diamondType, lot = null }: Ad
               <Input id="add-stock-invoice" value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="add-stock-notes">Notes</Label>
-              <Input id="add-stock-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+              <Label htmlFor="add-stock-remarks">Remarks (optional)</Label>
+              <RemarkSelect id="add-stock-remarks" value={remark} onChange={setRemark} />
             </div>
           </div>
         </SheetBody>

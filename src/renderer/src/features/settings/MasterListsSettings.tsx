@@ -15,7 +15,8 @@ const CATEGORIES: { value: MasterCategory; label: string }[] = [
   { value: 'SIZE', label: 'Size' },
   { value: 'COLOUR', label: 'Colour' },
   { value: 'CLARITY', label: 'Clarity' },
-  { value: 'STONE_TYPE', label: 'Stone Type' }
+  { value: 'STONE_TYPE', label: 'Stone Type' },
+  { value: 'REMARK', label: 'Remarks' }
 ]
 
 export function MasterListsSettings(): React.JSX.Element {
@@ -101,7 +102,7 @@ export function MasterListsSettings(): React.JSX.Element {
 
       <div className="flex gap-2">
         <Input
-          placeholder={`Add a new ${CATEGORIES.find((c) => c.value === category)?.label.toLowerCase()}…`}
+          placeholder={`Add a new ${category === 'REMARK' ? 'remark' : CATEGORIES.find((c) => c.value === category)?.label.toLowerCase()}…`}
           value={newValue}
           onChange={(e) => setNewValue(e.target.value)}
           onKeyDown={(e) => {
@@ -202,7 +203,11 @@ export function MasterListsSettings(): React.JSX.Element {
         open={deleteTarget !== null}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
         title={`Delete "${deleteTarget?.value}"?`}
-        description="This can't be undone. Values used by existing records can't be deleted — hide them instead."
+        description={
+          category === 'REMARK'
+            ? 'It will no longer appear in the Remarks dropdown. Items that already use this remark keep it unchanged.'
+            : "This can't be undone. Values used by existing records can't be deleted — hide them instead."
+        }
         destructive
         confirmLabel="Delete"
         loading={deleteMutation.isPending}

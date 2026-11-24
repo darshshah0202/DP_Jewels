@@ -4,7 +4,7 @@ import type { BatchCreateInput, BatchListInput, BatchUpdateInput } from '@shared
 import { IpcError } from '../ipcResult'
 import { nowIso } from '../util'
 import { nextDocumentNumber } from './numbering'
-import { resolveAndUpsertMasterValue } from './masters'
+import { resolveAndUpsertMasterValue, resolveRemark } from './masters'
 import { loadAndAssertBatchInvariants } from './balances'
 import { writeAudit } from './audit'
 
@@ -136,6 +136,7 @@ export function createBatch(db: Database.Database, input: BatchCreateInput): Tra
     const size = resolveAndUpsertMasterValue(db, 'SIZE', input.size)!
     const colour = resolveAndUpsertMasterValue(db, 'COLOUR', input.colour)
     const clarity = resolveAndUpsertMasterValue(db, 'CLARITY', input.clarity)
+    const remarks = resolveRemark(db, input.remarks, input.save_remark_to_list) ?? null
 
     const batchNo = nextDocumentNumber(db, 'TRD', input.date_received)
     const now = nowIso()
@@ -158,7 +159,7 @@ export function createBatch(db: Database.Database, input: BatchCreateInput): Tra
         input.total_mct,
         input.supplier_rate_paise,
         input.date_received,
-        input.remarks ?? null,
+        remarks,
         now,
         now
       )
@@ -205,7 +206,8 @@ export function updateBatch(db: Database.Database, input: BatchUpdateInput): Tra
     if (input.total_mct !== undefined) set('total_mct', input.total_mct)
     if (input.supplier_rate_paise !== undefined) set('supplier_rate_paise', input.supplier_rate_paise)
     if (input.date_received !== undefined) set('date_received', input.date_received)
-    if (input.remarks !== undefined) set('remarks', input.remarks)
+    const remarks = resolveRemark(db, input.remarks, input.save_remark_to_list)
+    if (remarks !== undefined) set('remarks', remarks)
     set('updated_at', nowIso())
 
     db.prepare(`UPDATE trading_batches SET ${fields.join(', ')} WHERE id = ?`).run(...values, input.id)
