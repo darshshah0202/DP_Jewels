@@ -10,6 +10,7 @@ import { getSetting, setSetting } from './services/settings'
 import { nowIso } from './util'
 import { APP_NAME } from '@shared/appName'
 import { copyBackupToMirror, isUsableFolder } from './services/backupMirror'
+import { endSession } from './session'
 
 const KEEP_COUNT = 30
 
@@ -22,7 +23,7 @@ function timestampName(): string {
   return `diamond-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.db`
 }
 
-function pruneOldBackups(): void {
+export function pruneOldBackups(): void {
   const files = fs
     .readdirSync(BACKUP_DIR)
     .filter((f) => f.endsWith('.db'))
@@ -123,6 +124,8 @@ export async function restoreFromBackup(db: Database.Database, fileName: string,
 
   db.close()
   fs.copyFileSync(backupPath, DB_PATH)
+  // A clean hand-over to the relaunched app, not an unclean close.
+  endSession()
 
   app.relaunch()
   app.exit(0)
