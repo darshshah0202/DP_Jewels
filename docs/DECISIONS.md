@@ -127,3 +127,41 @@ Owner's answers on 2026-11-24 decided the open points below.
   - the `diamond-inventory:theme` localStorage key
 
   None of these was derived from the product name, so nothing had to be hard-coded to keep it. The PDF header shows the business name and the footer shows "Page X of Y". Export file names use document numbers. None of these ever contained the app name, so they are unchanged.
+
+## Pendrive kit (npm run usb-kit)
+
+- **Layout.** The pendrive root holds `DP Jewels` (a .lnk), `DP Jewels Data\`, `READ ME.txt` and `app - do not open\`, which holds the unpacked Electron app plus `usb.flag`. `src/main/layout.ts` is a pure, unit-tested function that picks the data folder from the exe's own location:
+  - `usb.flag` → `..\DP Jewels Data`
+  - `installed.flag` → `data\` (PC install)
+  - neither → `data\` (the original pen-drive folder)
+
+  The existing modes keep their paths. The app hides the program folder (`attrib +h`, no window) when it starts in pendrive mode. The kit itself is not hidden, because Explorer's select-all skips hidden items when you copy the kit.
+- **The launcher is a relative shortcut, not an exe.** A tiny C# launcher compiled with the csc.exe that ships with Windows was tried first. CrowdStrike Falcon on the build laptop blocked it and deleted it on first run. Client PCs with antivirus could do the same to any homemade unsigned exe, so that approach was dropped. Signed Windows binaries with relative arguments (`explorer.exe "app…\DP Jewels.exe"`, `rundll32 ShellExec_RunDLL`) don't work either: a blank "Start in" is not the shortcut's folder, so explorer opened Documents. The approach that works is a .lnk made with `IShellLink::SetRelativePath` (`scripts/usb/make-shortcut.ps1`).
+  - When the stored absolute path is missing, Windows opens the target through the relative path and rewrites the shortcut to the new drive letter. Tested with letter changes P:→Q:→P:→R:.
+  - The kit's own shortcut uses a placeholder `B:\` target, so it never opens the copy on the build laptop.
+  - Known limit: Explorer takes the icon from the stored absolute path. A shortcut that hasn't been opened yet on a new drive letter can show a plain program icon until its first double-click.
+- **"Saved. You can now remove the pendrive."** comes from the app itself, at the end of `before-quit`, after the backup and `db.close()`. It is shown only in pendrive mode and only if the drive wasn't lost: the drive watcher now reports loss through a callback. Live testing found the message appearing after a pull, before that callback existed.
+- **Unclean-close detection.** `DP Jewels Data\electron\session.open` is written once the database opens and deleted after a clean close (or before a Restore / Move-data relaunch). At startup, a leftover marker or a leftover `diamond.db-journal` means the last session ended abruptly. In that case the app takes a fresh backup and shows a plain-language notice. SQLite itself rolls back a half-written save on open.
+  - Tested by killing a process in the middle of a 2,000-row transaction. The rows were rolled back, the journal was removed, and `quick_check` returned ok.
+  - The startup "data file damaged" restore now keeps the damaged file, and its journal, under a dated name. Previously it overwrote them, even though the message said the file "will not be touched".
+- **SQLite on removable media.** These settings are kept:
+  - `journal_mode=DELETE`: one file at rest, and the journal exists only during a write.
+  - `synchronous=FULL`: each save is on the drive before it is reported as done.
+  - `temp_store=MEMORY` is added, so sorts and temporary tables don't write to the slow drive.
+
+  WAL is rejected: committed data would live in a separate -wal file plus a memory-mapped -shm file, and pulling the drive or copying only the .db can lose recent saves.
+- **Nothing on C:.**
+  - `TEMP`/`TMP` now point at `DP Jewels Data\electron\temp`, because Chromium's helper processes don't follow `app.setPath('temp')`.
+  - Spellcheck is off: Chromium's spell checker writes a user dictionary to `%APPDATA%\Microsoft\Spelling`.
+  - A file scan of AppData, Documents and ProgramData after the full test run found no DP Jewels, Electron or Chromium files. Windows' own records (Prefetch, icon cache) remain, as for any program.
+- **Removable-drive banner** now shows only for the original pen-drive layout. The pendrive kit knows where it is, and the PC install is fixed by design.
+- **Move my data to this pendrive** (Settings → Backup & Restore, pendrive mode only):
+  1. Requires the password.
+  2. Opens the source read-only and copies a consistent snapshot of it with SQLite's backup API.
+  3. Checks the copy is a healthy DP Jewels database.
+  4. Backs up the pendrive's current data.
+  5. Merges in the PC's backups and exports without overwriting anything.
+  6. Swaps the database in and restarts.
+
+  The default source is `C:\DP Jewels\data`. Any other folder can be picked.
+- **Not tested on a real pendrive.** None was attached to the build laptop, so drive letters were simulated with `subst`. A real pull also removes the program's own files from under the running process. In that case Electron may crash outright instead of showing the overlay. Data recovery on the next launch is the same either way. Launch time was measured only from the internal NVMe drive; see the report.

@@ -87,6 +87,10 @@ E:\DiamondInventory\          (E: = your pen drive; any letter works)
 
 No installation is needed, and all your data appears.
 
+### Pendrive kit (recommended for the client)
+
+`npm run usb-kit -- E:` puts a clean layout on the pendrive root: a **DP Jewels** shortcut that works with any drive letter, a **DP Jewels Data** folder, a **READ ME.txt** and a hidden program folder. It also shows "Saved. You can now remove the pendrive." on close, and explains recovery after the drive was pulled out. See [PENDRIVE.md](PENDRIVE.md).
+
 ### Installing on one PC instead (desktop icon)
 
 To run the app from a fixed PC rather than a pen drive, use the one-time setup. It installs to `C:\DP Jewels` and adds a **DP Jewels** icon to the Desktop and Start Menu. Data then lives in `C:\DP Jewels\data`. See [SETUP.md](SETUP.md).
