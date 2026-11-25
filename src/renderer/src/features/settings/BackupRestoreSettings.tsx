@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { AlertTriangle, Clock, Download, FolderSync, HardDriveDownload, RefreshCw, X } from 'lucide-react'
+import { AlertTriangle, Clock, Download, FolderInput, FolderSync, HardDriveDownload, RefreshCw, X } from 'lucide-react'
 import { Button } from '../../components/ui/button'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { unwrap, ApiCallError } from '../../lib/api'
 import { formatDate } from '@shared/format'
-import type { BackupInfo } from '@shared/types'
+import type { BackupInfo, ImportSourceInfo } from '@shared/types'
 
 function formatSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`
@@ -16,6 +16,33 @@ function formatSize(bytes: number): string {
 export function BackupRestoreSettings(): React.JSX.Element {
   const queryClient = useQueryClient()
   const [restoreTarget, setRestoreTarget] = useState<BackupInfo | null>(null)
+  const [moveSource, setMoveSource] = useState<ImportSourceInfo | null>(null)
+  const [moveConfirmOpen, setMoveConfirmOpen] = useState(false)
+
+  const infoQuery = useQuery({ queryKey: ['app-info'], queryFn: () => unwrap(window.api.app.info()) })
+  const onPendrive = infoQuery.data?.mode === 'usb'
+  const pcInstallQuery = useQuery({
+    queryKey: ['pc-install-data'],
+    queryFn: () => unwrap(window.api.data.pcInstallInfo()),
+    enabled: onPendrive
+  })
+  const importSource = moveSource ?? pcInstallQuery.data ?? null
+
+  const chooseImportMutation = useMutation({
+    mutationFn: () => unwrap(window.api.data.chooseImportFolder()),
+    onSuccess: (info) => info && setMoveSource(info),
+    onError: (error) => toast.error(error instanceof ApiCallError ? error.message : 'Could not use that folder')
+  })
+
+  const moveMutation = useMutation({
+    mutationFn: (password: string) =>
+      unwrap(window.api.data.moveToThisDrive({ sourceDir: importSource!.dir, password })),
+    onSuccess: () => {
+      setMoveConfirmOpen(false)
+      toast.success('Data copied to this pendrive — the app will restart')
+    },
+    onError: (error) => toast.error(error instanceof ApiCallError ? error.message : 'Could not move the data')
+  })
 
   const statusQuery = useQuery({ queryKey: ['backup-status'], queryFn: () => unwrap(window.api.backup.status()) })
   const listQuery = useQuery({ queryKey: ['backup-list'], queryFn: () => unwrap(window.api.backup.list()) })
@@ -98,8 +125,10 @@ export function BackupRestoreSettings(): React.JSX.Element {
           <div>
             <h4 className="text-sm font-semibold">Second backup folder</h4>
             <p className="mt-0.5 text-xs text-text-muted">
-              Every backup is also copied here, for example to a USB drive or a OneDrive / Google Drive folder. If the
-              folder is missing (drive unplugged), that copy is skipped. The newest 30 copies are kept.
+              {onPendrive
+                ? 'Recommended: choose a folder on this PC or in OneDrive / Google Drive, so you still have your data if the pendrive is lost or damaged. '
+                : 'Every backup is also copied here, for example to a USB drive or a OneDrive / Google Drive folder. '}
+              If the folder is missing, that copy is skipped. The newest 30 copies are kept.
             </p>
           </div>
           <Button
@@ -141,6 +170,44 @@ export function BackupRestoreSettings(): React.JSX.Element {
         )}
       </div>
 
+      {onPendrive && (
+        <div className="space-y-3 rounded-xl border border-border p-4">
+          <div>
+            <h4 className="text-sm font-semibold">Move my data to this pendrive</h4>
+            <p className="mt-0.5 text-xs text-text-muted">
+              Copies the data from DP Jewels installed on this computer (C:\DP Jewels) onto this pendrive. The data
+              now on the pendrive is backed up first. The copy on the computer is not changed. Close DP Jewels on the
+              computer before you start.
+            </p>
+          </div>
+          {importSource ? (
+            <div className="flex items-center justify-between gap-3 rounded-lg bg-surface-2 px-3 py-2 text-sm">
+              <div className="min-w-0">
+                <p className="truncate" title={importSource.dir}>
+                  {importSource.dir}
+                </p>
+                <p className="text-xs text-text-muted">
+                  Last saved {formatDate(importSource.modifiedAt.slice(0, 10))} · {formatSize(importSource.sizeBytes)}
+                </p>
+              </div>
+              <Button size="sm" className="shrink-0" onClick={() => setMoveConfirmOpen(true)}>
+                <FolderInput size={14} /> Move to this pendrive…
+              </Button>
+            </div>
+          ) : (
+            <p className="text-xs text-text-muted">DP Jewels data was not found at C:\DP Jewels on this computer.</p>
+          )}
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => chooseImportMutation.mutate()}
+            disabled={chooseImportMutation.isPending}
+          >
+            <FolderSync size={14} /> Choose a different data folder…
+          </Button>
+        </div>
+      )}
+
       <div>
         <h4 className="mb-2 text-sm font-semibold">Backups on this drive</h4>
         <div className="divide-y divide-border rounded-xl border border-border">
@@ -161,6 +228,17 @@ export function BackupRestoreSettings(): React.JSX.Element {
           ))}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={moveConfirmOpen}
+        onOpenChange={setMoveConfirmOpen}
+        title="Replace the data on this pendrive?"
+        description={`The data on this pendrive will be replaced by the data from ${importSource?.dir ?? ''}. A backup of the pendrive's current data is made first, so you can undo this with Restore. After the move, use the password from the computer's copy.`}
+        confirmLabel="Move data"
+        requirePassword
+        loading={moveMutation.isPending}
+        onConfirm={({ password }) => password && moveMutation.mutate(password)}
+      />
 
       <ConfirmDialog
         open={restoreTarget !== null}

@@ -393,3 +393,10 @@ export const dataResetSchema = z.object({
   alsoClearMasterLists: z.boolean().optional().default(false)
 })
 export type DataResetInput = z.input<typeof dataResetSchema>
+
+// Settings > "Move my data to this pendrive"
+export const dataMoveSchema = z.object({
+  sourceDir: z.string().min(1).max(1000),
+  password: z.string().min(1)
+})
+export type DataMoveInput = z.input<typeof dataMoveSchema>

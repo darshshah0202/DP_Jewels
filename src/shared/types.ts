@@ -476,6 +476,22 @@ export interface BackupInfo {
   createdAt: string
 }
 
+/** usb = pendrive kit, installed = PC install, portable = original pen-drive folder, dev = npm run dev */
+export type AppLayoutMode = 'usb' | 'installed' | 'portable' | 'dev'
+
+export interface AppInfo {
+  version: string
+  /** Folder holding diamond.db, backups and exports */
+  dataDir: string
+  mode: AppLayoutMode
+}
+
+export interface ImportSourceInfo {
+  dir: string
+  modifiedAt: string
+  sizeBytes: number
+}
+
 export interface BackupStatus {
   lastBackupAt: string | null
   /** Second backup folder, or null when not set */

@@ -49,6 +49,7 @@ import {
   movementsListSchema,
   backupRestoreSchema,
   dataResetSchema,
+  dataMoveSchema,
   type SettingsUpdateInput,
   type AuthSetupInput,
   type AuthChangeInput,
@@ -93,9 +94,11 @@ import {
   type EventFiltersInput,
   type MovementsListInput,
   type BackupRestoreInput,
-  type DataResetInput
+  type DataResetInput,
+  type DataMoveInput
 } from '@shared/schemas'
-import { APP_ROOT } from './paths'
+import { DATA_DIR, LAYOUT_MODE } from './paths'
+import { chooseImportFolder, findPcInstallData, moveDataToThisDrive } from './moveData'
 import {
   listMasterOptions,
   createMasterOption,
@@ -166,7 +169,8 @@ import {
 export function registerIpcHandlers(db: Database.Database, mainWindow: BrowserWindow): void {
   handle('app:info', () => ({
     version: app.getVersion(),
-    dataDir: APP_ROOT
+    dataDir: DATA_DIR,
+    mode: LAYOUT_MODE
   }))
 
   handle('settings:get', () => getSettings(db))
@@ -502,6 +506,14 @@ export function registerIpcHandlers(db: Database.Database, mainWindow: BrowserWi
   handle('backup:saveCopyAs', async () => {
     const savedPath = await saveCopyAs(db)
     return savedPath
+  })
+
+  handle('data:pcInstallInfo', () => findPcInstallData())
+  handle('data:chooseImportFolder', () => chooseImportFolder())
+  handle('data:moveToThisDrive', async (payload: DataMoveInput) => {
+    const input = dataMoveSchema.parse(payload)
+    await moveDataToThisDrive(db, input.sourceDir, input.password)
+    return true
   })
 
   handle('data:reset', async (payload: DataResetInput) => {

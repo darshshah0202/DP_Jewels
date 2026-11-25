@@ -5,7 +5,9 @@ import type {
   ApiResult,
   AuditLogEntry,
   BackupInfo,
+  AppInfo,
   BackupStatus,
+  ImportSourceInfo,
   BuyerPayment,
   DashboardOverview,
   DiamondType,
@@ -66,6 +68,7 @@ import type {
   RejectionActionVoidInput,
   BackupRestoreInput,
   DataResetInput,
+  DataMoveInput,
   EventListInput,
   MovementsListInput,
   SettingsUpdateInput,
@@ -75,7 +78,7 @@ import type {
 
 const api = {
   app: {
-    info: (): Promise<ApiResult<{ version: string; dataDir: string }>> =>
+    info: (): Promise<ApiResult<AppInfo>> =>
       ipcRenderer.invoke('app:info')
   },
   settings: {
@@ -245,7 +248,11 @@ const api = {
     clearMirrorFolder: (): Promise<ApiResult<BackupStatus>> => ipcRenderer.invoke('backup:clearMirrorFolder')
   },
   data: {
-    reset: (payload: DataResetInput): Promise<ApiResult<boolean>> => ipcRenderer.invoke('data:reset', payload)
+    reset: (payload: DataResetInput): Promise<ApiResult<boolean>> => ipcRenderer.invoke('data:reset', payload),
+    pcInstallInfo: (): Promise<ApiResult<ImportSourceInfo | null>> => ipcRenderer.invoke('data:pcInstallInfo'),
+    chooseImportFolder: (): Promise<ApiResult<ImportSourceInfo | null>> => ipcRenderer.invoke('data:chooseImportFolder'),
+    moveToThisDrive: (payload: DataMoveInput): Promise<ApiResult<boolean>> =>
+      ipcRenderer.invoke('data:moveToThisDrive', payload)
   },
   pdf: {
     batchStatement: (payload: { batchId: number }): Promise<ApiResult<{ savedPath: string | null; outsideDrive: boolean }>> =>
