@@ -32,16 +32,17 @@ This copies the kit to the root of `E:`. Updates use the same command: it replac
 
 ```
 E:\
-  DP Jewels            ← shortcut with the diamond icon: double-click to open
+  DP Jewels            ← shortcut with a gold star icon: double-click to open
   DP Jewels Data\      ← all of his data
   READ ME.txt          ← 5 plain-language lines
   app - do not open\   ← the program; hidden after the first launch
 ```
 
-`DP Jewels` is a Windows shortcut that stores a path **relative** to the pendrive, so it works whatever letter the pendrive gets (E:, F:, G: …).
+`DP Jewels` is a Windows shortcut that runs `%windir%\explorer.exe "app - do not open\DP Jewels.exe"` with **Start in** left empty. It stores no drive letter, so it works whatever letter the pendrive gets (E:, F:, G: …), on any PC.
 
-- If you used Option B, the icon may show as a plain program icon until the first double-click. After that, Windows updates the shortcut and shows the diamond.
-- The first double-click after the pendrive gets a new letter on a PC may also show the plain icon. Opening the app still works.
+- **Open it from the pendrive's window in File Explorer** (double-click, or select it and press Enter). Explorer then looks for the app next to the shortcut.
+- It does **not** work when copied to the Desktop, pinned to the taskbar or Start, or opened from Recent files or the Run box. In those cases Windows opens the Documents folder instead. The client only needs the shortcut on the pendrive.
+- The icon is a gold star from Windows itself. A shortcut can't take its icon from a relative path, so the app's diamond icon can't be used without a drive letter.
 
 ## 4. Where the data lives
 

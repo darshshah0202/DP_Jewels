@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Builds the pendrive kit. Copy the CONTENTS of release/DP Jewels USB/ to the root of a pendrive.
 //
-//   DP Jewels.lnk        <- shortcut shown as "DP Jewels"; opens the app by a relative path,
-//                           so it works whatever drive letter the pendrive gets
+//   DP Jewels.lnk        <- shortcut shown as "DP Jewels": %windir%\explorer.exe with the app's
+//                           RELATIVE path and an empty "Start in". It stores no drive letter,
+//                           so it works whatever letter the pendrive gets (scripts/usb/lnk.mjs)
 //   DP Jewels Data\      <- the client's data (empty in the kit; filled on first launch)
 //   READ ME.txt
 //   app - do not open\   <- the real app (release/win-unpacked + usb.flag). The app hides
@@ -19,6 +20,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { buildPendriveLauncher, findDrivePaths } from './usb/lnk.mjs'
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 const UNPACKED = path.join(ROOT, 'release', 'win-unpacked')
@@ -43,12 +45,15 @@ function fail(message) {
   process.exit(1)
 }
 
-function makeShortcut(linkPath, target) {
-  execFileSync(
-    'powershell',
-    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(ROOT, 'scripts', 'usb', 'make-shortcut.ps1'), '-LinkPath', linkPath, '-Target', target],
-    { stdio: 'inherit', windowsHide: true }
-  )
+// The same bytes go into the kit and onto the drive: nothing in it depends on a drive letter.
+const LAUNCHER = buildPendriveLauncher({ appFolder: APP_FOLDER, appExe: APP_EXE })
+const drivePaths = findDrivePaths(LAUNCHER)
+if (drivePaths.length) fail(`The shortcut contains a drive path (${drivePaths.join(', ')}). It would break on another PC.`)
+
+function writeShortcut(linkPath) {
+  // A read-only or hidden old shortcut can't be overwritten in place.
+  fs.rmSync(linkPath, { force: true })
+  fs.writeFileSync(linkPath, LAUNCHER)
 }
 
 // ---------- 1. Build the kit ----------
@@ -61,9 +66,7 @@ fs.cpSync(UNPACKED, path.join(KIT, APP_FOLDER), { recursive: true })
 // Tells the app it runs from the pendrive kit: data goes to ..\DP Jewels Data (src/main/layout.ts)
 fs.writeFileSync(path.join(KIT, APP_FOLDER, 'usb.flag'), 'DP Jewels pendrive kit\r\n')
 fs.writeFileSync(path.join(KIT, README), README_TEXT)
-// Placeholder absolute target on B:\ so the kit's shortcut never opens the copy on this
-// laptop; it always resolves through its relative path on the pendrive.
-makeShortcut(path.join(KIT, SHORTCUT), `B:\\${APP_FOLDER}\\${APP_EXE}`)
+writeShortcut(path.join(KIT, SHORTCUT))
 console.log(`✔ Pendrive kit ready: ${KIT}`)
 
 // ---------- 2. Optionally copy it to a drive ----------
@@ -86,8 +89,7 @@ try {
 }
 fs.cpSync(path.join(KIT, APP_FOLDER), destApp, { recursive: true })
 fs.copyFileSync(path.join(KIT, README), path.join(dest, README))
-// Made on the drive itself so it shows the diamond icon straight away.
-makeShortcut(path.join(dest, SHORTCUT), path.join(destApp, APP_EXE))
+writeShortcut(path.join(dest, SHORTCUT))
 const hadData = fs.existsSync(path.join(dest, DATA_FOLDER))
 fs.mkdirSync(path.join(dest, DATA_FOLDER), { recursive: true })
 try {
