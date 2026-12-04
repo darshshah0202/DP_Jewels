@@ -65,6 +65,21 @@ export function assertApprovalInvariants(b: ApprovalBalances): void {
 
 // ===== Trading (pure — callers must pass only active/non-voided rows) =====
 
+export type KeepMode = 'TO_STOCK' | 'BACK_IN_HAND'
+
+export interface BatchRejectionActionInput {
+  decision: 'KEEP' | 'RETURN_TO_SUPPLIER'
+  caratsMct: number
+  /**
+   * Only for KEEP. 'TO_STOCK' (default, every Keep made since migration 004): the client keeps
+   * the carats as own stock. 'BACK_IN_HAND': a Keep recorded before that, which put the carats
+   * back In Hand on the batch so they could be re-sent.
+   */
+  keepMode?: KeepMode | null
+  /** false = done straight from the batch's In Hand stock, without a buyer inspection. */
+  fromInspection?: boolean
+}
+
 export interface BatchBalanceInputs {
   totalMct: number
   supplierRatePaise: number
@@ -72,29 +87,46 @@ export interface BatchBalanceInputs {
   hasActiveSupplierPayment: boolean
   inspections: { caratsSentMct: number }[]
   inspectionResults: { approvedMct: number; rejectedMct: number; approvedAmountPaise: number }[]
-  rejectionActions: { decision: 'KEEP' | 'RETURN_TO_SUPPLIER'; caratsMct: number }[]
+  rejectionActions: BatchRejectionActionInput[]
   buyerPaymentsPaise: number[]
 }
 
+/**
+ * Every carat received sits in exactly one bucket:
+ *   total = in_hand + in_inspection + pending_rejected + sold + kept + returned_to_supplier
+ * kept = carats the client kept (not returned) — they are now in Natural / Lab Grown stock.
+ * The supplier is owed for sold + kept carats.
+ */
 export function computeBatchBalances(input: BatchBalanceInputs): BatchBalances {
+  const actions = input.rejectionActions.map((a) => ({
+    ...a,
+    keepMode: a.decision === 'KEEP' ? (a.keepMode ?? 'TO_STOCK') : null,
+    fromInspection: a.fromInspection ?? true
+  }))
   const sent = sum(input.inspections.map((i) => i.caratsSentMct))
   const approved = sum(input.inspectionResults.map((r) => r.approvedMct))
   const rejected = sum(input.inspectionResults.map((r) => r.rejectedMct))
-  const kept = sum(input.rejectionActions.filter((a) => a.decision === 'KEEP').map((a) => a.caratsMct))
+  const kept = sum(actions.filter((a) => a.keepMode === 'TO_STOCK').map((a) => a.caratsMct))
+  const kept_back_in_hand = sum(actions.filter((a) => a.keepMode === 'BACK_IN_HAND').map((a) => a.caratsMct))
   const returned_to_supplier = sum(
-    input.rejectionActions.filter((a) => a.decision === 'RETURN_TO_SUPPLIER').map((a) => a.caratsMct)
+    actions.filter((a) => a.decision === 'RETURN_TO_SUPPLIER').map((a) => a.caratsMct)
   )
+  const fromHand = sum(actions.filter((a) => !a.fromInspection).map((a) => a.caratsMct))
+  const fromRejected = sum(actions.filter((a) => a.fromInspection).map((a) => a.caratsMct))
 
-  const in_hand = input.totalMct - sent + kept
+  const in_hand = input.totalMct - sent + kept_back_in_hand - fromHand
   const in_inspection = sent - approved - rejected
-  const pending_rejected = rejected - kept - returned_to_supplier
+  const pending_rejected = rejected - fromRejected
   const sold = approved
+  const payable_mct = sold + kept
 
-  const supplier_payable_paise = amount(sold, input.supplierRatePaise)
+  const supplier_payable_paise = amount(payable_mct, input.supplierRatePaise)
   const buyer_receivable_paise = sum(input.inspectionResults.map((r) => r.approvedAmountPaise))
   const buyer_received_paise = sum(input.buyerPaymentsPaise)
   const buyer_outstanding_paise = buyer_receivable_paise - buyer_received_paise
-  const profit_paise = buyer_receivable_paise - supplier_payable_paise
+  // Trading profit is on carats sold to buyers only. Kept carats become owned stock, and
+  // their profit shows on the lot they created when that lot is sold.
+  const profit_paise = buyer_receivable_paise - amount(sold, input.supplierRatePaise)
 
   let status: BatchStatus
   if (input.isVoided) status = 'VOID'
@@ -102,7 +134,7 @@ export function computeBatchBalances(input: BatchBalanceInputs): BatchBalances {
   else if (in_inspection > 0) status = 'IN_INSPECTION'
   else if (pending_rejected > 0) status = 'REJECTED_PENDING'
   else if (in_hand > 0) status = 'IN_HAND'
-  else if (sold > 0) status = 'READY_FOR_PAYMENT'
+  else if (payable_mct > 0) status = 'READY_FOR_PAYMENT'
   else status = 'CLOSED_RETURNED'
 
   return {
@@ -110,11 +142,13 @@ export function computeBatchBalances(input: BatchBalanceInputs): BatchBalances {
     approved,
     rejected,
     kept,
+    kept_back_in_hand,
     returned_to_supplier,
     in_hand,
     in_inspection,
     pending_rejected,
     sold,
+    payable_mct,
     supplier_payable_paise,
     buyer_receivable_paise,
     buyer_received_paise,
@@ -153,8 +187,9 @@ export function assertBatchInvariants(totalMct: number, b: BatchBalances): void 
   if (b.pending_rejected < 0) throw new IpcError('INVARIANT', `Pending-rejected carats would go negative (${b.pending_rejected} mct)`)
   if (b.sold < 0) throw new IpcError('INVARIANT', 'Sold carats would go negative')
   if (b.returned_to_supplier < 0) throw new IpcError('INVARIANT', 'Returned-to-supplier carats would go negative')
+  if (b.kept < 0) throw new IpcError('INVARIANT', 'Kept carats would go negative')
 
-  const computedTotal = b.in_hand + b.in_inspection + b.pending_rejected + b.sold + b.returned_to_supplier
+  const computedTotal = b.in_hand + b.in_inspection + b.pending_rejected + b.sold + b.kept + b.returned_to_supplier
   if (computedTotal !== totalMct) {
     throw new IpcError(
       'INVARIANT',
@@ -263,14 +298,17 @@ export function loadAndAssertBatchInvariants(db: Database.Database, batchId: num
         .all(...inspectionIds) as { approved_mct: number; rejected_mct: number; approved_amount_paise: number }[])
     : []
 
-  const rejectionActions = inspectionIds.length
-    ? (db
-        .prepare(
-          `SELECT decision, carats_mct FROM rejection_actions
-           WHERE voided_at IS NULL AND inspection_id IN (${inspectionIds.map(() => '?').join(',')})`
-        )
-        .all(...inspectionIds) as { decision: 'KEEP' | 'RETURN_TO_SUPPLIER'; carats_mct: number }[])
-    : []
+  const rejectionActions = db
+    .prepare(
+      `SELECT decision, keep_mode, inspection_id, carats_mct FROM rejection_actions
+       WHERE batch_id = ? AND voided_at IS NULL`
+    )
+    .all(batchId) as {
+    decision: 'KEEP' | 'RETURN_TO_SUPPLIER'
+    keep_mode: KeepMode | null
+    inspection_id: number | null
+    carats_mct: number
+  }[]
 
   const buyerPayments = inspectionIds.length
     ? (db
@@ -296,7 +334,12 @@ export function loadAndAssertBatchInvariants(db: Database.Database, batchId: num
       rejectedMct: r.rejected_mct,
       approvedAmountPaise: r.approved_amount_paise
     })),
-    rejectionActions: rejectionActions.map((a) => ({ decision: a.decision, caratsMct: a.carats_mct })),
+    rejectionActions: rejectionActions.map((a) => ({
+      decision: a.decision,
+      caratsMct: a.carats_mct,
+      keepMode: a.keep_mode,
+      fromInspection: a.inspection_id !== null
+    })),
     buyerPaymentsPaise: buyerPayments.map((p) => p.amount_paise)
   })
 

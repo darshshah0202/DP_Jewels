@@ -2,12 +2,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import type Database from 'better-sqlite3'
 import { createTestDb } from '../helpers/testDb'
 import { createBatch, getBatchWithBalances, voidBatch } from '../../src/main/services/batches'
-import {
-  createInspection,
-  createInspectionResult,
-  createRejectionAction,
-  voidInspection
-} from '../../src/main/services/inspections'
+import { createInspection, createInspectionResult, voidInspection } from '../../src/main/services/inspections'
+import { createRejectionAction } from '../../src/main/services/rejectionActions'
 import { createParty } from '../../src/main/services/parties'
 
 let db: Database.Database
@@ -108,8 +104,8 @@ describe('Scenario 2 — second batch + buyer payment numbers', () => {
   })
 })
 
-describe('Scenario 3 — KEEP puts stock back in hand', () => {
-  it('increments in_hand and blocks READY_FOR_PAYMENT until resolved', () => {
+describe('Scenario 3 — KEEP moves carats into own stock; pending blocks payment', () => {
+  it('keeps 2, leaves 1 pending, then is ready once the last 1 is returned', () => {
     const { buyer, batch } = setup(10000, 200000)
     const inspection = createInspection(db, {
       batch_id: batch.id,
@@ -124,29 +120,29 @@ describe('Scenario 3 — KEEP puts stock back in hand', () => {
       rejected_mct: 3000,
       final_rate_paise: 260000
     })
-    createRejectionAction(db, {
+    const kept = createRejectionAction(db, {
       inspection_id: inspection.id,
       action_date: '2026-06-29',
       decision: 'KEEP',
       carats_mct: 2000
     })
+    expect(kept.action.lot_no).toBe('LAB-20260629-001')
 
     const afterKeep = getBatchWithBalances(db, batch.id)
-    expect(afterKeep.balances.in_hand).toBe(2000)
+    expect(afterKeep.balances.in_hand).toBe(0)
+    expect(afterKeep.balances.kept).toBe(2000)
     expect(afterKeep.balances.pending_rejected).toBe(1000)
     expect(afterKeep.balances.status).toBe('REJECTED_PENDING')
 
-    // The 2.000 ct kept can be sent to another buyer
-    const inspection2 = createInspection(db, {
-      batch_id: batch.id,
-      buyer_id: buyer.id,
-      date_sent: '2026-06-30',
-      carats_sent_mct: 2000
+    createRejectionAction(db, {
+      inspection_id: inspection.id,
+      action_date: '2026-06-30',
+      decision: 'RETURN_TO_SUPPLIER',
+      carats_mct: 1000
     })
-    expect(inspection2.inspection_no).toBe('INS-20260630-001')
-    const afterResend = getBatchWithBalances(db, batch.id)
-    expect(afterResend.balances.in_hand).toBe(0)
-    expect(afterResend.balances.in_inspection).toBe(2000)
+    const done = getBatchWithBalances(db, batch.id)
+    expect(done.balances.status).toBe('READY_FOR_PAYMENT')
+    expect(done.balances.supplier_payable_paise).toBe(1800000) // (7 sold + 2 kept) x Rs2,000
   })
 })
 

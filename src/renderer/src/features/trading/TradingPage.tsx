@@ -82,6 +82,7 @@ export function TradingPage(): React.JSX.Element {
     let inInspection = 0
     let sold = 0
     let returned = 0
+    let kept = 0
     let supplierPayable = 0
     let unpaidCount = 0
     let buyerOutstanding = 0
@@ -90,13 +91,14 @@ export function TradingPage(): React.JSX.Element {
       inInspection += b.balances.in_inspection
       sold += b.balances.sold
       returned += b.balances.returned_to_supplier
+      kept += b.balances.kept
       buyerOutstanding += b.balances.buyer_outstanding_paise
-      if (!b.balances.is_paid && b.balances.sold > 0) {
+      if (!b.balances.is_paid && b.balances.payable_mct > 0) {
         supplierPayable += b.balances.supplier_payable_paise
         unpaidCount += 1
       }
     }
-    return { inHand, inInspection, sold, returned, supplierPayable, unpaidCount, buyerOutstanding }
+    return { inHand, inInspection, sold, returned, kept, supplierPayable, unpaidCount, buyerOutstanding }
   }, [batches])
 
   const columns: ColumnDef<TradingBatchWithBalances, unknown>[] = [
@@ -118,6 +120,7 @@ export function TradingPage(): React.JSX.Element {
     { id: 'in_inspection', header: 'In Inspection', cell: (c) => <span className="tabular">{formatCarats(c.row.original.balances.in_inspection)}</span> },
     { id: 'rejected_pending', header: 'Rejected Pending', cell: (c) => <span className="tabular">{formatCarats(c.row.original.balances.pending_rejected)}</span> },
     { id: 'sold', header: 'Sold', cell: (c) => <span className="tabular">{formatCarats(c.row.original.balances.sold)}</span> },
+    { id: 'kept', header: 'Kept', cell: (c) => <span className="tabular">{formatCarats(c.row.original.balances.kept)}</span> },
     { id: 'returned', header: 'Returned', cell: (c) => <span className="tabular">{formatCarats(c.row.original.balances.returned_to_supplier)}</span> },
     { id: 'supplier_rate', header: 'Supplier Rate', cell: (c) => <span className="tabular">{formatINR(c.row.original.supplier_rate_paise)}</span> },
     { id: 'supplier_payable', header: 'Supplier Payable', cell: (c) => <span className="tabular">{formatINR(c.row.original.balances.supplier_payable_paise)}</span> },
@@ -129,6 +132,7 @@ export function TradingPage(): React.JSX.Element {
     colour: 'Colour',
     clarity: 'Clarity',
     rejected_pending: 'Rejected Pending',
+    kept: 'Kept',
     returned: 'Returned',
     supplier_rate: 'Supplier Rate',
     buyer_receivable: 'Buyer Receivable'
@@ -145,7 +149,7 @@ export function TradingPage(): React.JSX.Element {
               addParty: { onClick: () => setAddPartyOpen(true) },
               supplierPayment: { onClick: () => setSupplierPaymentOpen(true) },
               buyerPayment: { onClick: () => setBuyerPaymentOpen(true) },
-              handleRejected: { onClick: () => setHandleRejectedOpen(true) },
+              handleRejected: { onClick: () => setHandleRejectedOpen(true), label: 'Return / Keep' },
               recordResult: { onClick: () => setRecordResultOpen(true) },
               send: { onClick: () => setSendInspectionOpen(true), label: 'Send Inspection' },
               movements: { onClick: () => setMovementsOpen(true) },
@@ -155,9 +159,10 @@ export function TradingPage(): React.JSX.Element {
         }
       />
 
-      <div className="mb-4 grid grid-cols-3 gap-4">
+      <div className="mb-4 grid grid-cols-4 gap-4">
         <KpiCard label="In Hand" value={formatCarats(kpis.inHand).replace(' ct', '')} unit="ct" icon={ArrowLeftRight} tone="trading" />
         <KpiCard label="In Inspection" value={formatCarats(kpis.inInspection).replace(' ct', '')} unit="ct" tone="warning" />
+        <KpiCard label="Kept into Stock" value={formatCarats(kpis.kept).replace(' ct', '')} unit="ct" subtitle="moved to Natural / Lab Grown" tone="success" />
         <KpiCard label="Returned to Supplier" value={formatCarats(kpis.returned).replace(' ct', '')} unit="ct" tone="accent" />
       </div>
       {/* Profit is intentionally not shown on the Trading page (client request). It is still

@@ -55,12 +55,12 @@ export function createSupplierPayment(
     if (batch.balances.in_inspection > 0) issues.push(`${batch.balances.in_inspection / 1000} ct still in inspection`)
     if (batch.balances.pending_rejected > 0)
       issues.push(`${batch.balances.pending_rejected / 1000} ct rejected awaiting decision`)
-    if (batch.balances.sold === 0) issues.push('nothing has been sold yet')
+    if (batch.balances.payable_mct === 0) issues.push('nothing has been sold or kept yet')
     throw new IpcError('VALIDATION', issues.join(', ') || 'This batch is not ready for payment')
   }
 
   const apply = db.transaction(() => {
-    const paidMct = batch.balances.sold
+    const paidMct = batch.balances.payable_mct // sold to buyers + kept by you
     const ratePaise = batch.supplier_rate_paise
     const amountPaise = amount(paidMct, ratePaise)
     const now = nowIso()

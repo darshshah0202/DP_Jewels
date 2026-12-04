@@ -149,42 +149,67 @@ describe('computeBatchBalances — scenario 2 (second batch + buyer payment)', (
   })
 })
 
-describe('computeBatchBalances — scenario 3 (KEEP puts stock back in hand)', () => {
-  it('increments in_hand and leaves the rest pending', () => {
-    const b = computeBatchBalances({
-      totalMct: 10000,
-      supplierRatePaise: 200000,
-      isVoided: false,
-      hasActiveSupplierPayment: false,
-      inspections: [{ caratsSentMct: 10000 }],
-      inspectionResults: [{ approvedMct: 7000, rejectedMct: 3000, approvedAmountPaise: amount(7000, 260000) }],
-      rejectionActions: [{ decision: 'KEEP', caratsMct: 2000 }],
-      buyerPaymentsPaise: []
-    })
+describe('computeBatchBalances — scenario 3 (KEEP = not returned, into own stock)', () => {
+  const base = {
+    totalMct: 10000,
+    supplierRatePaise: 200000,
+    isVoided: false,
+    hasActiveSupplierPayment: false,
+    inspections: [{ caratsSentMct: 10000 }],
+    inspectionResults: [{ approvedMct: 7000, rejectedMct: 3000, approvedAmountPaise: amount(7000, 260000) }],
+    buyerPaymentsPaise: []
+  }
 
-    expect(b.in_hand).toBe(2000) // 2.000 ct back in hand
-    expect(b.pending_rejected).toBe(1000) // 1.000 ct still pending
+  it('moves kept carats out of the batch into "kept" and leaves the rest pending', () => {
+    const b = computeBatchBalances({ ...base, rejectionActions: [{ decision: 'KEEP', caratsMct: 2000 }] })
+    expect(b.in_hand).toBe(0) // kept carats are not back in hand any more
+    expect(b.kept).toBe(2000)
+    expect(b.pending_rejected).toBe(1000)
     expect(b.status).toBe('REJECTED_PENDING')
   })
 
-  it('blocks READY_FOR_PAYMENT until in_hand and pending_rejected are both zero', () => {
+  it('is ready for payment once nothing is open, and the supplier is paid for sold + kept', () => {
     const b = computeBatchBalances({
-      totalMct: 10000,
-      supplierRatePaise: 200000,
-      isVoided: false,
-      hasActiveSupplierPayment: false,
-      inspections: [{ caratsSentMct: 10000 }],
-      inspectionResults: [{ approvedMct: 7000, rejectedMct: 3000, approvedAmountPaise: amount(7000, 260000) }],
+      ...base,
       rejectionActions: [
         { decision: 'KEEP', caratsMct: 2000 },
         { decision: 'RETURN_TO_SUPPLIER', caratsMct: 1000 }
-      ],
-      buyerPaymentsPaise: []
+      ]
     })
-    // kept 2000 is back in hand and resendable, not yet resolved -> still IN_HAND, not ready
-    expect(b.in_hand).toBe(2000)
     expect(b.pending_rejected).toBe(0)
-    expect(b.status).toBe('IN_HAND')
+    expect(b.payable_mct).toBe(9000)
+    expect(b.supplier_payable_paise).toBe(1800000) // 9.000 ct x Rs2,000
+    expect(b.profit_paise).toBe(amount(7000, 260000) - amount(7000, 200000)) // profit on sold only
+    expect(b.status).toBe('READY_FOR_PAYMENT')
+  })
+
+  it('keeps old "back in hand" Keeps (recorded before migration 004) exactly as they were', () => {
+    const b = computeBatchBalances({
+      ...base,
+      rejectionActions: [{ decision: 'KEEP', caratsMct: 2000, keepMode: 'BACK_IN_HAND' }]
+    })
+    expect(b.in_hand).toBe(2000)
+    expect(b.kept).toBe(0)
+    expect(b.kept_back_in_hand).toBe(2000)
+    expect(b.pending_rejected).toBe(1000)
+    expect(b.supplier_payable_paise).toBe(amount(7000, 200000))
+  })
+
+  it('handles keep / return straight from In Hand without any inspection', () => {
+    const b = computeBatchBalances({
+      ...base,
+      inspections: [],
+      inspectionResults: [],
+      rejectionActions: [
+        { decision: 'RETURN_TO_SUPPLIER', caratsMct: 4000, fromInspection: false },
+        { decision: 'KEEP', caratsMct: 6000, fromInspection: false }
+      ]
+    })
+    expect(b.in_hand).toBe(0)
+    expect(b.returned_to_supplier).toBe(4000)
+    expect(b.kept).toBe(6000)
+    expect(b.supplier_payable_paise).toBe(1200000)
+    expect(b.status).toBe('READY_FOR_PAYMENT')
   })
 })
 
@@ -196,11 +221,13 @@ describe('assertBatchInvariants', () => {
         approved: 0,
         rejected: 0,
         kept: 0,
+        kept_back_in_hand: 0,
         returned_to_supplier: 0,
         in_hand: -500,
         in_inspection: 0,
         pending_rejected: 0,
         sold: 0,
+        payable_mct: 0,
         supplier_payable_paise: 0,
         buyer_receivable_paise: 0,
         buyer_received_paise: 0,

@@ -73,6 +73,9 @@ export interface StockLot {
   purchase_date: string
   invoice_no: string | null
   notes: string | null
+  /** Set when this lot was created by a Keep on a trading batch. */
+  source_action_id: number | null
+  source_batch_no: string | null
   created_at: string
   updated_at: string
   voided_at: string | null
@@ -175,12 +178,17 @@ export interface BatchBalances {
   sent: number
   approved: number
   rejected: number
+  /** Carats the client kept (not returned to the supplier) — now in Natural / Lab Grown stock. */
   kept: number
+  /** Old-style Keeps recorded before migration 004: put back In Hand on the batch. */
+  kept_back_in_hand: number
   returned_to_supplier: number
   in_hand: number
   in_inspection: number
   pending_rejected: number
   sold: number
+  /** sold + kept: the carats the supplier is paid for. */
+  payable_mct: number
   supplier_payable_paise: number
   buyer_receivable_paise: number
   buyer_received_paise: number
@@ -245,17 +253,33 @@ export interface InspectionResult {
 
 export type RejectionDecision = 'KEEP' | 'RETURN_TO_SUPPLIER'
 
+export type KeepMode = 'TO_STOCK' | 'BACK_IN_HAND'
+
 export interface RejectionAction {
   id: number
-  inspection_id: number
+  batch_id: number
+  batch_no: string
+  /** null = done straight from the batch's In Hand stock. */
+  inspection_id: number | null
+  inspection_no: string | null
   action_date: string
   decision: RejectionDecision
+  /** Only for KEEP: TO_STOCK (into Natural / Lab Grown stock) or BACK_IN_HAND (old records). */
+  keep_mode: KeepMode | null
   carats_mct: number
+  /** The lot a TO_STOCK Keep created. */
+  lot_id: number | null
+  lot_no: string | null
   notes: string | null
   created_at: string
   updated_at: string
   voided_at: string | null
   void_reason: string | null
+}
+
+export interface RejectionActionCreated {
+  action: RejectionAction
+  batch: TradingBatchWithBalances
 }
 
 // ===== Payments =====
@@ -336,7 +360,9 @@ export interface EligibleInspection {
 export interface PendingRejectedInspection {
   id: number
   inspection_no: string
+  batch_id: number
   batch_no: string
+  diamond_type: DiamondType
   buyer_name: string
   pending_mct: number
   last_rejected_date: string

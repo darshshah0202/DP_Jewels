@@ -5,7 +5,8 @@ import { createParty } from '../../src/main/services/parties'
 import { createLot } from '../../src/main/services/lots'
 import { createApproval, createApprovalResult } from '../../src/main/services/approvals'
 import { createBatch } from '../../src/main/services/batches'
-import { createInspection, createInspectionResult, createRejectionAction } from '../../src/main/services/inspections'
+import { createInspection, createInspectionResult } from '../../src/main/services/inspections'
+import { createRejectionAction } from '../../src/main/services/rejectionActions'
 import { listAllEvents, listMovements, listOwnedMovements } from '../../src/main/services/events'
 
 let db: Database.Database
@@ -115,9 +116,18 @@ describe('v_events — trading, including KEEP/RETURN split', () => {
     })
 
     const events = listAllEvents(db, {})
-    const types = events.map((e) => e.event).sort()
-    expect(types).toEqual(['Approved', 'Kept', 'Received Stock', 'Rejected', 'Returned to Supplier', 'Sent for Inspection'])
-    for (const e of events) expect(e.module).toBe('TRADING')
+    const trading = events.filter((e) => e.module === 'TRADING')
+    expect(trading.map((e) => e.event).sort()).toEqual([
+      'Approved',
+      'Kept into Stock',
+      'Received Stock',
+      'Rejected',
+      'Returned to Supplier',
+      'Sent for Inspection'
+    ])
+    // The Keep also created a Lab Grown lot, which shows as a purchase in that section.
+    const owned = events.filter((e) => e.module !== 'TRADING')
+    expect(owned.map((e) => [e.module, e.event, e.carats_mct])).toEqual([['LAB_GROWN', 'Buy', 2000]])
   })
 })
 

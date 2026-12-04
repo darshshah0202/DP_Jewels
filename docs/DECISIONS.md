@@ -174,3 +174,27 @@ Owner's answers on 2026-11-24 decided the open points below.
 ### Task 1 — Profit hidden on the Trading page
 - The Trading page no longer shows the Profit KPI card, the Profit column, or the Profit line in the batch drawer.
 - `profit_paise` is still calculated. It still appears in the Batch Statement and Lot Statement PDFs, the Dashboard money snapshot, the Natural/Lab Grown pages, the lot drawer and the Help dialog. These were left unchanged until the client decides.
+
+### Task 2: Keep means "not returned to the supplier" and goes into own stock
+- **The bug.** Example: receive 10 ct, reject 10, return 4, keep 6. The 6 ct went back *In Hand on the trading batch*. They never reached Natural or Lab Grown stock, the supplier payable stayed ₹0, and the batch could never be paid ("6 ct still in hand, nothing has been sold yet"). There was also no way to return or keep stock that had never gone to a buyer.
+- **What Keep does now.** Keep means the client keeps the carats and doesn't return them.
+  - In the same transaction it creates a Natural or Lab Grown lot (`NAT-`/`LAB-` numbered on the Keep date). The lot uses the batch's supplier, shape, size, colour and clarity, at the supplier rate.
+  - `stock_lots.source_action_id` links the lot back to the Keep.
+- **The batch adds up.** `total = in hand + in inspection + rejected pending + sold + kept + returned`.
+  - The supplier is owed for `sold + kept`. The supplier payment's `paid_mct` covers both.
+  - Trading profit counts sold carats only. Kept carats earn their profit on their own lot.
+- **Keep or Return straight from In Hand.** Both can now be done without an inspection: the "In hand (not sent)" source in the Return / Keep sheet. `rejection_actions` now stores `batch_id`, and `inspection_id` is nullable (migration 004 rebuilds the table, keeping all ids).
+- **Undo.** Voiding a Keep voids its lot in the same transaction. This is blocked while the lot is out on approval ("Void APR-… first") and once the supplier has been paid. A kept lot can't be voided directly. Its carats, rate and date can't be edited; other fields can.
+- **Existing data is unchanged.** Keeps saved before migration 004 get `keep_mode = 'BACK_IN_HAND'` and keep their old meaning. Every existing batch loads with the same balances, and no lots are invented for old data.
+- **Fixing old Keeps (needs the client's approval, not done automatically).**
+  1. Run `npm run check-keep -- "<path to diamond.db or a backup>"` (read-only). It lists each old-style Keep and how much of it is still In Hand.
+  2. For each batch the client confirms, use the batch drawer timeline: ⋯ → **Void** the old "Kept — back in hand" entry (reason "Reclassified"), then **Return / Keep → Keep** the same carats.
+  3. The invariant check stops this if the carats were already re-sent to a buyer.
+  4. The audit log records both steps.
+- **UI changes.**
+  - "Handle Rejected" is now **Return / Keep**.
+  - The Trading page has a "Kept into Stock" KPI card and a Kept column.
+  - The batch drawer shows a Kept segment in the section colour and a Keep/Return timeline with ⋯ Void.
+  - The lot drawer shows "Kept from TRD-…".
+  - The Batch Statement PDF has a "Kept into Stock" row.
+- **Spec.** CLAUDE.md §5.4 and Scenario 3 are updated to match.

@@ -63,6 +63,24 @@ export function BatchDrawer({
     enabled: batchId !== null
   })
 
+  const actionsQuery = useQuery({
+    queryKey: ['rejection-actions', batchId],
+    queryFn: () => unwrap(window.api.rejectionActions.list({ batchId: batchId! })),
+    enabled: batchId !== null
+  })
+  const [voidActionId, setVoidActionId] = useState<number | null>(null)
+  const voidActionMutation = useMutation({
+    mutationFn: (reason: string) => unwrap(window.api.rejectionActions.void({ id: voidActionId!, reason })),
+    onSuccess: () => {
+      for (const key of ['batches', 'batch', 'inspections', 'inspections-pending-rejected', 'lots', 'lot', 'events', 'dashboard', 'rejection-actions']) {
+        queryClient.invalidateQueries({ queryKey: [key] })
+      }
+      toast.success('Voided')
+      setVoidActionId(null)
+    },
+    onError: (error) => toast.error(error instanceof ApiCallError ? error.message : 'Could not void')
+  })
+
   const voidMutation = useMutation({
     mutationFn: (reason: string) => unwrap(window.api.batches.void({ id: batchId!, reason })),
     onSuccess: () => {
@@ -77,6 +95,8 @@ export function BatchDrawer({
 
   const batch = batchQuery.data
   const inspections = inspectionsQuery.data ?? []
+  const actions = actionsQuery.data ?? []
+  const voidAction = actions.find((a) => a.id === voidActionId) ?? null
 
   const events: TimelineEvent[] = []
   if (batch) {
@@ -96,12 +116,44 @@ export function BatchDrawer({
         voided: !!inspection.voided_at
       })
     }
+    for (const action of actions) {
+      const from = action.inspection_no ? `rejected on ${action.inspection_no}` : 'from in hand'
+      const title =
+        action.decision === 'RETURN_TO_SUPPLIER'
+          ? `Returned to ${batch.supplier_name}`
+          : action.keep_mode === 'BACK_IN_HAND'
+            ? 'Kept — back in hand'
+            : `Kept into ${batch.diamond_type === 'NATURAL' ? 'Natural' : 'Lab Grown'} stock${action.lot_no ? ` (${action.lot_no})` : ''}`
+      events.push({
+        id: `action-${action.id}`,
+        date: action.action_date,
+        title,
+        description: `${formatCarats(action.carats_mct)} ${from}${action.voided_at ? ` · voided: ${action.void_reason ?? ''}` : ''}`,
+        voided: !!action.voided_at,
+        actions:
+          action.voided_at || batch.balances.is_paid ? undefined : (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" className="rounded p-1 text-text-muted hover:bg-surface-2 hover:text-text" aria-label="More">
+                  <MoreHorizontal size={14} />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuItem destructive onSelect={() => setVoidActionId(action.id)}>
+                  Void
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )
+      })
+    }
     events.sort((a, b) => a.date.localeCompare(b.date))
   }
 
   const canSendInspection = batch && !batch.voided_at && batch.balances.in_hand > 0 && !batch.balances.is_paid
   const canRecordResult = inspections.some((i) => !i.voided_at && i.balances.remaining > 0)
-  const canHandleRejected = batch ? batch.balances.pending_rejected > 0 : false
+  const canHandleRejected =
+    batch && !batch.balances.is_paid ? batch.balances.pending_rejected > 0 || batch.balances.in_hand > 0 : false
 
   return (
     <>
@@ -146,6 +198,8 @@ export function BatchDrawer({
                   <span className="text-right">{formatDate(batch.date_received)}</span>
                   <span className="text-text-muted">Supplier rate</span>
                   <span className="text-right tabular">{formatINR(batch.supplier_rate_paise)}/ct</span>
+                  <span className="text-text-muted">Kept into stock</span>
+                  <span className="text-right tabular">{formatCarats(batch.balances.kept)}</span>
                   <span className="text-text-muted">Supplier payable</span>
                   <span className="text-right tabular">{formatINR(batch.balances.supplier_payable_paise)}</span>
                   <span className="text-text-muted">Buyer receivable</span>
@@ -160,6 +214,7 @@ export function BatchDrawer({
                     { label: 'In Inspection', mct: batch.balances.in_inspection, colorVar: 'var(--warning)' },
                     { label: 'Rejected Pending', mct: batch.balances.pending_rejected, colorVar: 'var(--danger)' },
                     { label: 'Sold', mct: batch.balances.sold, colorVar: 'var(--success)' },
+                    { label: 'Kept into Stock', mct: batch.balances.kept, colorVar: batch.diamond_type === 'NATURAL' ? 'var(--natural)' : 'var(--lab)' },
                     { label: 'Returned', mct: batch.balances.returned_to_supplier, colorVar: 'var(--text-muted)' }
                   ]}
                 />
@@ -173,7 +228,7 @@ export function BatchDrawer({
                       <ClipboardCheck size={14} /> Record Result
                     </Button>
                     <Button variant="secondary" size="sm" className="flex-1" disabled={!canHandleRejected} onClick={() => setHandleRejectedOpen(true)}>
-                      <RefreshCcw size={14} /> Handle Rejected
+                      <RefreshCcw size={14} /> Return / Keep
                     </Button>
                     {batch.balances.status === 'READY_FOR_PAYMENT' && (
                       <Button size="sm" className="flex-1" onClick={() => setSupplierPaymentOpen(true)}>
@@ -211,7 +266,22 @@ export function BatchDrawer({
             lockedDiamondType={batch.diamond_type}
           />
           <RecordInspectionResultForm open={recordResultOpen} onOpenChange={setRecordResultOpen} />
-          <HandleRejectedForm open={handleRejectedOpen} onOpenChange={setHandleRejectedOpen} />
+          <HandleRejectedForm open={handleRejectedOpen} onOpenChange={setHandleRejectedOpen} lockedBatchId={batch.id} />
+          <ConfirmDialog
+            open={voidActionId !== null}
+            onOpenChange={(o) => !o && setVoidActionId(null)}
+            title={voidAction?.decision === 'RETURN_TO_SUPPLIER' ? 'Void this return?' : 'Void this keep?'}
+            description={
+              voidAction?.lot_no
+                ? `The carats go back to where they came from, and ${voidAction.lot_no} is removed from stock.`
+                : 'The carats go back to where they came from.'
+            }
+            destructive
+            confirmLabel="Void"
+            requireReason
+            loading={voidActionMutation.isPending}
+            onConfirm={({ reason }) => reason && voidActionMutation.mutate(reason)}
+          />
           <SupplierPaymentForm open={supplierPaymentOpen} onOpenChange={setSupplierPaymentOpen} lockedBatchId={batch.id} />
           <ConfirmDialog
             open={voidOpen}

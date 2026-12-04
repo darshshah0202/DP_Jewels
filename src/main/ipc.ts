@@ -40,6 +40,7 @@ import {
   inspectionResultVoidSchema,
   rejectionActionCreateSchema,
   rejectionActionVoidSchema,
+  rejectionActionListSchema,
   supplierPaymentCreateSchema,
   supplierPaymentVoidSchema,
   buyerPaymentCreateSchema,
@@ -86,6 +87,7 @@ import {
   type InspectionResultVoidInput,
   type RejectionActionCreateInput,
   type RejectionActionVoidInput,
+  type RejectionActionListInput,
   type SupplierPaymentCreateInput,
   type SupplierPaymentVoidInput,
   type BuyerPaymentCreateInput,
@@ -132,9 +134,8 @@ import {
   createInspectionResult,
   voidInspectionResult,
   listInspectionResults,
-  createRejectionAction,
-  voidRejectionAction
 } from './services/inspections'
+import { createRejectionAction, listRejectionActions, voidRejectionAction } from './services/rejectionActions'
 import {
   listPayableBatches,
   getSupplierPayment,
@@ -374,8 +375,8 @@ export function registerIpcHandlers(db: Database.Database, mainWindow: BrowserWi
     listPendingRejectedInspections(db, payload?.diamondType)
   )
 
-  handle('inspections:listEligibleBatches', (payload: { diamondType: 'NATURAL' | 'LAB_GROWN' }) =>
-    listEligibleBatches(db, payload.diamondType)
+  handle('inspections:listEligibleBatches', (payload?: { diamondType?: 'NATURAL' | 'LAB_GROWN' }) =>
+    listEligibleBatches(db, payload?.diamondType)
   )
 
   handle('inspections:create', (payload: InspectionCreateInput) => {
@@ -411,6 +412,11 @@ export function registerIpcHandlers(db: Database.Database, mainWindow: BrowserWi
   handle('rejectionActions:create', (payload: RejectionActionCreateInput) => {
     const input = rejectionActionCreateSchema.parse(payload)
     return createRejectionAction(db, input)
+  })
+
+  handle('rejectionActions:list', (payload: RejectionActionListInput) => {
+    const input = rejectionActionListSchema.parse(payload)
+    return listRejectionActions(db, input.batchId)
   })
 
   handle('rejectionActions:void', (payload: RejectionActionVoidInput) => {

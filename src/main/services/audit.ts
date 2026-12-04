@@ -29,7 +29,7 @@ const ENTITY_LABEL_QUERIES: Record<string, string> = {
   trading_batches: `SELECT batch_no AS label FROM trading_batches WHERE id = ?`,
   inspections: `SELECT inspection_no AS label FROM inspections WHERE id = ?`,
   inspection_results: `SELECT 'Result for ' || (SELECT inspection_no FROM inspections WHERE id = inspection_results.inspection_id) AS label FROM inspection_results WHERE id = ?`,
-  rejection_actions: `SELECT 'Rejection action for ' || (SELECT inspection_no FROM inspections WHERE id = rejection_actions.inspection_id) AS label FROM rejection_actions WHERE id = ?`,
+  rejection_actions: `SELECT CASE decision WHEN 'KEEP' THEN 'Keep on ' ELSE 'Return on ' END || COALESCE((SELECT inspection_no FROM inspections WHERE id = rejection_actions.inspection_id), (SELECT batch_no FROM trading_batches WHERE id = rejection_actions.batch_id)) AS label FROM rejection_actions WHERE id = ?`,
   supplier_payments: `SELECT 'Supplier payment for ' || (SELECT batch_no FROM trading_batches WHERE id = supplier_payments.batch_id) AS label FROM supplier_payments WHERE id = ?`,
   buyer_payments: `SELECT 'Buyer payment' AS label FROM buyer_payments WHERE id = ?`,
   parties: `SELECT name AS label FROM parties WHERE id = ?`,

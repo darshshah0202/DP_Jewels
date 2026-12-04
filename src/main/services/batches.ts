@@ -233,6 +233,13 @@ export function voidBatch(db: Database.Database, id: number, reason: string): vo
     .get(id) as { inspection_no: string } | undefined
   if (activeInspection) throw new IpcError('LOCKED', `Void ${activeInspection.inspection_no} first`)
 
+  const activeActions = db
+    .prepare(`SELECT COUNT(*) AS c FROM rejection_actions WHERE batch_id = ? AND voided_at IS NULL`)
+    .get(id) as { c: number }
+  if (activeActions.c > 0) {
+    throw new IpcError('LOCKED', `Void the ${activeActions.c} keep / return record(s) on this batch first`)
+  }
+
   const activePayment = db
     .prepare(`SELECT 1 FROM supplier_payments WHERE batch_id = ? AND voided_at IS NULL`)
     .get(id)

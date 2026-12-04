@@ -23,6 +23,8 @@ import type {
   Party,
   PayableBatch,
   PendingRejectedInspection,
+  RejectionAction,
+  RejectionActionCreated,
   Settings,
   StockLotWithBalances,
   SupplierPayment,
@@ -66,6 +68,7 @@ import type {
   PreviewLotNoInput,
   RejectionActionCreateInput,
   RejectionActionVoidInput,
+  RejectionActionListInput,
   BackupRestoreInput,
   DataResetInput,
   DataMoveInput,
@@ -180,7 +183,7 @@ const api = {
       ipcRenderer.invoke('inspections:listOpen', payload),
     listPendingRejected: (payload?: { diamondType?: DiamondType }): Promise<ApiResult<PendingRejectedInspection[]>> =>
       ipcRenderer.invoke('inspections:listPendingRejected', payload),
-    listEligibleBatches: (payload: { diamondType: DiamondType }): Promise<ApiResult<EligibleBatch[]>> =>
+    listEligibleBatches: (payload?: { diamondType?: DiamondType }): Promise<ApiResult<EligibleBatch[]>> =>
       ipcRenderer.invoke('inspections:listEligibleBatches', payload),
     create: (payload: InspectionCreateInput): Promise<ApiResult<InspectionWithBalances>> =>
       ipcRenderer.invoke('inspections:create', payload),
@@ -198,8 +201,10 @@ const api = {
       ipcRenderer.invoke('inspectionResults:void', payload)
   },
   rejectionActions: {
-    create: (payload: RejectionActionCreateInput): Promise<ApiResult<InspectionWithBalances>> =>
+    create: (payload: RejectionActionCreateInput): Promise<ApiResult<RejectionActionCreated>> =>
       ipcRenderer.invoke('rejectionActions:create', payload),
+    list: (payload: RejectionActionListInput): Promise<ApiResult<RejectionAction[]>> =>
+      ipcRenderer.invoke('rejectionActions:list', payload),
     void: (payload: RejectionActionVoidInput): Promise<ApiResult<boolean>> =>
       ipcRenderer.invoke('rejectionActions:void', payload)
   },

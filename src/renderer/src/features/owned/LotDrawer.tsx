@@ -75,7 +75,9 @@ export function LotDrawer({
     events.push({
       id: `lot-${lot.id}`,
       date: lot.purchase_date,
-      title: `Bought from ${lot.supplier_name}`,
+      title: lot.source_batch_no
+        ? `Kept from trading batch ${lot.source_batch_no} (${lot.supplier_name})`
+        : `Bought from ${lot.supplier_name}`,
       description: `${formatCarats(lot.carats_mct)} @ ${formatINR(lot.purchase_rate_paise)}/ct`,
       amountLabel: formatINR(lot.purchase_amount_paise),
       voided: !!lot.voided_at
@@ -122,10 +124,10 @@ export function LotDrawer({
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           destructive
-                          disabled={!!lot.voided_at}
+                          disabled={!!lot.voided_at || !!lot.source_batch_no}
                           onSelect={() => setVoidOpen(true)}
                         >
-                          Void lot
+                          {lot.source_batch_no ? `Void the Keep on ${lot.source_batch_no} instead` : 'Void lot'}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -136,6 +138,12 @@ export function LotDrawer({
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-[10px] border border-border bg-surface-2 p-3 text-xs">
                   <span className="text-text-muted">Supplier</span>
                   <span className="text-right">{lot.supplier_name}</span>
+                  {lot.source_batch_no && (
+                    <>
+                      <span className="text-text-muted">Kept from</span>
+                      <span className="text-right">{lot.source_batch_no} (Trading)</span>
+                    </>
+                  )}
                   <span className="text-text-muted">Purchased</span>
                   <span className="text-right">{formatDate(lot.purchase_date)}</span>
                   <span className="text-text-muted">Purchase rate</span>

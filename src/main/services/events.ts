@@ -119,7 +119,8 @@ const MOVEMENT_LABELS: Record<string, string> = {
   'Sent for Inspection': 'Sent for Inspection',
   Approved: 'Approved / Sold',
   Rejected: 'Rejected',
-  Kept: 'Kept',
+  Kept: 'Kept (back in hand)',
+  'Kept into Stock': 'Kept into Stock',
   'Returned to Supplier': 'Returned to Supplier',
   'Supplier Payment': 'Supplier Payment',
   'Buyer Payment': 'Buyer Payment'
@@ -217,9 +218,8 @@ function belongsToBatch(db: Database.Database, event: EventRow, batchId: number)
     | { batch_no: string }
     | undefined
   if (!batch) return false
-  if (event.event === 'Received Stock' || event.event === 'Supplier Payment') {
-    return event.ref_no === batch.batch_no
-  }
+  // Receive, supplier payment and keep/return straight from In Hand carry the batch number.
+  if (event.ref_no === batch.batch_no) return true
   // ref_no for inspection-rooted events is the inspection/batch number; resolve via inspections table
   const inspection = db
     .prepare(`SELECT i.inspection_no FROM inspections i WHERE i.batch_id = ? AND i.inspection_no = ?`)
@@ -247,6 +247,8 @@ function movementFromTo(event: EventRow, businessName: string): { from: string; 
       return { from: event.buyer ?? '—', to: businessName }
     case 'Kept':
       return { from: businessName, to: businessName }
+    case 'Kept into Stock':
+      return { from: event.supplier ?? '—', to: `${businessName} (own stock)` }
     case 'Returned to Supplier':
       return { from: businessName, to: event.supplier ?? '—' }
     case 'Supplier Payment':

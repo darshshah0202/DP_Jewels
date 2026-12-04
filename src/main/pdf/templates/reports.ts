@@ -50,6 +50,7 @@ export function buildBatchStatementHtml(
       ['In Inspection', formatCarats(batch.balances.in_inspection)],
       ['Rejected Pending', formatCarats(batch.balances.pending_rejected)],
       ['Sold', formatCarats(batch.balances.sold)],
+      ['Kept into Stock', formatCarats(batch.balances.kept)],
       ['Returned to Supplier', formatCarats(batch.balances.returned_to_supplier)],
       ['Supplier Payable', formatINR(batch.balances.supplier_payable_paise)],
       ['Buyer Receivable', formatINR(batch.balances.buyer_receivable_paise)],

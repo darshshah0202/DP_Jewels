@@ -29,7 +29,7 @@ export function HelpDialog({ open, onOpenChange }: { open: boolean; onOpenChange
               <li><strong className="text-text">Receive Stock</strong> — choose the diamond type, supplier and supplier rate.</li>
               <li><strong className="text-text">Send Inspection</strong> — batch, buyer and carats sent.</li>
               <li><strong className="text-text">Record Result</strong> — approved carats are sold; rejected carats are set aside.</li>
-              <li><strong className="text-text">Handle Rejected</strong> — Keep (back in hand) or Return to Supplier.</li>
+              <li><strong className="text-text">Return / Keep</strong> — for carats a buyer rejected or still in hand: Return to Supplier, or Keep (they move into Natural / Lab Grown stock and the supplier is paid for them).</li>
               <li><strong className="text-text">Supplier Payment</strong> — once nothing is left in hand or pending: sold carats × supplier rate.</li>
             </ol>
           </div>
@@ -42,10 +42,12 @@ export function HelpDialog({ open, onOpenChange }: { open: boolean; onOpenChange
               {[
                 ['Purchase amount', 'carats × rate per carat'],
                 ['Available (owned)', 'bought − sent on approval + returned'],
-                ['In hand (trading)', 'received − sent for inspection + kept'],
-                ['Supplier payable', 'sold carats × supplier rate'],
+                ['In hand (trading)', 'received − sent for inspection − kept/returned straight from hand'],
+                ['Trading balance', 'received = in hand + in inspection + rejected pending + sold + kept + returned'],
+                ['Kept (trading)', 'carats not returned to the supplier — added to Natural / Lab Grown stock as a lot'],
+                ['Supplier payable', '(sold + kept carats) × supplier rate'],
                 ['Buyer receivable', 'Σ (approved carats × final rate)'],
-                ['Profit (trading)', 'buyer receivable − supplier payable'],
+                ['Profit (trading)', 'buyer receivable − sold carats × supplier rate'],
                 ['Profit (owned)', 'Σ (approved × final rate) − sold carats × purchase rate']
               ].map(([label, formula]) => (
                 <tr key={label}>

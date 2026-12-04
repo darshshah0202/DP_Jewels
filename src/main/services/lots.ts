@@ -28,6 +28,8 @@ function toStockLot(row: Record<string, unknown>): StockLot {
     purchase_date: row.purchase_date as string,
     invoice_no: (row.invoice_no as string | null) ?? null,
     notes: (row.notes as string | null) ?? null,
+    source_action_id: (row.source_action_id as number | null) ?? null,
+    source_batch_no: (row.source_batch_no as string | null) ?? null,
     created_at: row.created_at as string,
     updated_at: row.updated_at as string,
     voided_at: (row.voided_at as string | null) ?? null,
@@ -36,9 +38,11 @@ function toStockLot(row: Record<string, unknown>): StockLot {
 }
 
 const LOT_SELECT = `
-  SELECT sl.*, p.name AS supplier_name
+  SELECT sl.*, p.name AS supplier_name, stb.batch_no AS source_batch_no
   FROM stock_lots sl
   JOIN parties p ON p.id = sl.supplier_id
+  LEFT JOIN rejection_actions sra ON sra.id = sl.source_action_id
+  LEFT JOIN trading_batches stb ON stb.id = sra.batch_id
 `
 
 export function getLotWithBalances(db: Database.Database, id: number): StockLotWithBalances {
@@ -167,6 +171,19 @@ export function updateLot(db: Database.Database, input: LotUpdateInput): StockLo
 
   const before = getLotWithBalances(db, input.id)
 
+  if (before.source_action_id !== null) {
+    const changes =
+      (input.carats_mct !== undefined && input.carats_mct !== before.carats_mct) ||
+      (input.purchase_rate_paise !== undefined && input.purchase_rate_paise !== before.purchase_rate_paise) ||
+      (input.purchase_date !== undefined && input.purchase_date !== before.purchase_date)
+    if (changes) {
+      throw new IpcError(
+        'LOCKED',
+        `This lot was kept from ${before.source_batch_no}. Its carats, rate and date come from that batch — void the Keep on ${before.source_batch_no} and record it again to change them.`
+      )
+    }
+  }
+
   if (input.purchase_date) {
     const hasEarlierChild = db
       .prepare(`SELECT 1 FROM approvals WHERE lot_id = ? AND voided_at IS NULL AND date_sent < ? LIMIT 1`)
@@ -230,6 +247,14 @@ export function voidLot(db: Database.Database, id: number, reason: string): void
   if (!current) throw new IpcError('NOT_FOUND', 'Lot not found')
   if (current.voided_at) throw new IpcError('VALIDATION', 'This lot is already voided')
 
+  if (current.source_action_id !== null) {
+    const source = getLotWithBalances(db, id)
+    throw new IpcError(
+      'LOCKED',
+      `This lot was kept from ${source.source_batch_no}. Void the Keep on that batch instead — it removes this lot too.`
+    )
+  }
+
   const activeApproval = db
     .prepare(`SELECT approval_no FROM approvals WHERE lot_id = ? AND voided_at IS NULL LIMIT 1`)
     .get(id) as { approval_no: string } | undefined
@@ -250,4 +275,65 @@ export function voidLot(db: Database.Database, id: number, reason: string): void
     writeAudit(db, 'stock_lots', id, 'VOID', before, after)
   })
   apply()
+}
+
+/**
+ * Creates the Natural / Lab Grown lot for a Keep on a trading batch. Must run inside the
+ * caller's transaction. The lot copies the batch's stone details and is bought at the
+ * supplier rate on the Keep date.
+ */
+export function createLotFromKeep(
+  db: Database.Database,
+  input: {
+    actionId: number
+    batch: {
+      batch_no: string
+      diamond_type: DiamondType
+      supplier_id: number
+      shape: string
+      size: string
+      colour: string | null
+      clarity: string | null
+      supplier_rate_paise: number
+    }
+    inspectionNo: string | null
+    actionDate: string
+    caratsMct: number
+    notes?: string | null
+  }
+): StockLotWithBalances {
+  const { batch } = input
+  const lotNo = nextDocumentNumber(db, batch.diamond_type === 'NATURAL' ? 'NAT' : 'LAB', input.actionDate)
+  const source = input.inspectionNo ? `${batch.batch_no} (${input.inspectionNo})` : batch.batch_no
+  const notes = [`Kept from ${source}`, input.notes?.trim()].filter(Boolean).join(' — ')
+  const now = nowIso()
+  const info = db
+    .prepare(
+      `INSERT INTO stock_lots
+         (lot_no, diamond_type, supplier_id, shape, size, colour, clarity, stone_type,
+          carats_mct, pieces, purchase_rate_paise, purchase_amount_paise, purchase_date,
+          invoice_no, notes, source_action_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL, ?, ?, ?, NULL, ?, ?, ?, ?)`
+    )
+    .run(
+      lotNo,
+      batch.diamond_type,
+      batch.supplier_id,
+      batch.shape,
+      batch.size,
+      batch.colour,
+      batch.clarity,
+      input.caratsMct,
+      batch.supplier_rate_paise,
+      amount(input.caratsMct, batch.supplier_rate_paise),
+      input.actionDate,
+      notes,
+      input.actionId,
+      now,
+      now
+    )
+  const id = Number(info.lastInsertRowid)
+  const lot = getLotWithBalances(db, id)
+  writeAudit(db, 'stock_lots', id, 'CREATE', null, lot)
+  return lot
 }

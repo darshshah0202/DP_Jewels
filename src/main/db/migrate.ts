@@ -2,6 +2,7 @@ import type Database from 'better-sqlite3'
 import migration001 from './migrations/001_init.sql?raw'
 import migration002 from './migrations/002_events_view.sql?raw'
 import migration003 from './migrations/003_remark_master.sql?raw'
+import migration004 from './migrations/004_keep_to_stock.sql?raw'
 
 interface Migration {
   version: number
@@ -14,7 +15,8 @@ interface Migration {
 const MIGRATIONS: Migration[] = [
   { version: 1, name: '001_init', sql: migration001 },
   { version: 2, name: '002_events_view', sql: migration002 },
-  { version: 3, name: '003_remark_master', sql: migration003 }
+  { version: 3, name: '003_remark_master', sql: migration003 },
+  { version: 4, name: '004_keep_to_stock', sql: migration004 }
 ]
 
 function readCurrentVersion(db: Database.Database): number {
@@ -29,10 +31,11 @@ function readCurrentVersion(db: Database.Database): number {
   return row ? Number(row.value) : 0
 }
 
-export function runMigrations(db: Database.Database): void {
+/** `targetVersion` is only for tests that need a database at an older schema. */
+export function runMigrations(db: Database.Database, targetVersion = Infinity): void {
   const currentVersion = readCurrentVersion(db)
 
-  const pending = MIGRATIONS.filter((m) => m.version > currentVersion).sort(
+  const pending = MIGRATIONS.filter((m) => m.version > currentVersion && m.version <= targetVersion).sort(
     (a, b) => a.version - b.version
   )
 

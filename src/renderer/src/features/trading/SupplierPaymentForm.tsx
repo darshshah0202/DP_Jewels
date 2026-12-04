@@ -68,7 +68,7 @@ export function SupplierPaymentForm({
       <SheetContent widthClassName="w-[520px]">
         <SheetHeader>
           <SheetTitle>Supplier Payment</SheetTitle>
-          <SheetDescription>Made once per batch, after everything is sold or returned.</SheetDescription>
+          <SheetDescription>Made once per batch, after everything is sold, kept or returned.</SheetDescription>
         </SheetHeader>
         <SheetBody className="space-y-5">
           <div className="space-y-1.5">
@@ -97,6 +97,8 @@ export function SupplierPaymentForm({
               <span className="text-right tabular">{formatCarats(selected.total_mct)}</span>
               <span className="text-text-muted">Sold</span>
               <span className="text-right tabular">{formatCarats(selected.balances.sold)}</span>
+              <span className="text-text-muted">Kept into Stock</span>
+              <span className="text-right tabular">{formatCarats(selected.balances.kept)}</span>
               <span className="text-text-muted">Returned to Supplier</span>
               <span className="text-right tabular">{formatCarats(selected.balances.returned_to_supplier)}</span>
               <span className="text-text-muted">Supplier Rate</span>
@@ -108,7 +110,7 @@ export function SupplierPaymentForm({
             <div className="space-y-1.5">
               <Label>Paid Carats</Label>
               <div className="flex h-9 items-center rounded-[8px] border border-dashed border-border bg-surface-2 px-3 text-sm tabular">
-                {selected ? formatCarats(selected.balances.sold) : '—'}
+                {selected ? formatCarats(selected.balances.payable_mct) : '—'}
               </div>
             </div>
             <div className="space-y-1.5">
@@ -126,7 +128,9 @@ export function SupplierPaymentForm({
             </div>
             {selected && (
               <p className="text-[11px] text-text-muted">
-                {formatCarats(selected.balances.sold)} × {formatINR(selected.supplier_rate_paise)} ={' '}
+                {selected.balances.kept > 0 &&
+                  `(${formatCarats(selected.balances.sold)} sold + ${formatCarats(selected.balances.kept)} kept) `}
+                {formatCarats(selected.balances.payable_mct)} × {formatINR(selected.supplier_rate_paise)} ={' '}
                 {formatINR(selected.balances.supplier_payable_paise)}
               </p>
             )}

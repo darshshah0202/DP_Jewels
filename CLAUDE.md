@@ -364,23 +364,27 @@ KPIs per diamond type (Natural tab / Lab Grown tab):
 sent             = Σ inspections.carats_sent_mct
 approved         = Σ inspection_results.approved_mct
 rejected         = Σ inspection_results.rejected_mct
-kept             = Σ rejection_actions.carats_mct WHERE decision='KEEP'
 returned         = Σ rejection_actions.carats_mct WHERE decision='RETURN_TO_SUPPLIER'
 
-in_hand          = total − sent + kept          -- KEEP puts stock back in hand, re-sendable
+-- Dec 2026 change: KEEP = not returned to the supplier. The kept carats become a
+-- Natural / Lab Grown lot (stock_lots.source_action_id) and the supplier is owed for them.
+-- Keep / Return can also act straight on In Hand stock (rejection_actions.inspection_id NULL).
+-- Keeps recorded before migration 004 have keep_mode='BACK_IN_HAND' (old meaning, unchanged).
+kept             = Σ KEEP (TO_STOCK)
+in_hand          = total − sent + Σ KEEP(BACK_IN_HAND) − Σ actions straight from in hand
 in_inspection    = sent − approved − rejected
-pending_rejected = rejected − kept − returned
+pending_rejected = rejected − Σ actions on rejected carats
 sold             = approved
 returned_to_sup  = returned
 
-INVARIANT: total = in_hand + in_inspection + pending_rejected + sold + returned_to_sup
+INVARIANT: total = in_hand + in_inspection + pending_rejected + sold + kept + returned_to_sup
            and every term ≥ 0
 
-supplier_payable  = amount(sold, supplier_rate_paise)          -- the ONLY supplier formula
+supplier_payable  = amount(sold + kept, supplier_rate_paise)   -- the ONLY supplier formula
 buyer_receivable  = Σ inspection_results.approved_amount_paise
 buyer_received    = Σ buyer_payments for this batch's inspections
 buyer_outstanding = buyer_receivable − buyer_received
-profit            = buyer_receivable − supplier_payable
+profit            = buyer_receivable − amount(sold, supplier_rate_paise)   -- kept carats earn profit on their lot
 ```
 
 Per inspection: `remaining = sent − approved − rejected` and `pending_rejected = rejected − kept − returned`. Receivable, received and outstanding are computed the same way as for approvals.
@@ -391,8 +395,8 @@ Batch status (derived, in priority order):
 3. `IN_INSPECTION` (in_inspection > 0)
 4. `REJECTED_PENDING` (pending_rejected > 0) → "Rejected – decision pending"
 5. `IN_HAND` (in_hand > 0)
-6. `READY_FOR_PAYMENT` (all of the above are 0 and sold > 0) → "Ready for supplier payment"
-7. `CLOSED_RETURNED` (everything returned, sold = 0) → "Closed – all returned"
+6. `READY_FOR_PAYMENT` (all of the above are 0 and sold + kept > 0) → "Ready for supplier payment"
+7. `CLOSED_RETURNED` (everything returned, sold + kept = 0) → "Closed – all returned"
 
 Trading KPIs:
 - **Stock row:** In Hand ct, In Inspection ct, Sold ct, Returned to Supplier ct. The old app showed 0 here even after a return; it must show Σ returned.
@@ -967,9 +971,9 @@ diamond-inventory/
 - Expect: **supplier payable ₹14,000.00**, buyer receivable ₹18,200.00, **profit ₹4,200.00**.
 - Buyer payment of ₹18,200.00 → outstanding 0.
 
-**Scenario 3 — KEEP puts stock back in hand.**
-- Reject 3.000, KEEP 2.000 → in hand +2.000, pending 1.000, status `REJECTED_PENDING`.
-- The kept 2.000 can be sent to another buyer.
+**Scenario 3 — KEEP moves stock into own stock** (changed Dec 2026).
+- Reject 3.000, KEEP 2.000 → kept 2.000 (a new lot in Natural / Lab Grown), pending 1.000, status `REJECTED_PENDING`.
+- The kept 2.000 can be sent to another buyer from the Natural / Lab Grown page (Send Approval).
 - Supplier payment is blocked until pending = 0 and in hand = 0.
 
 **Scenario 4 — owned stock.**

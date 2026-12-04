@@ -121,7 +121,7 @@ describe('migration 003 on an existing database', () => {
          VALUES ('TRD-20261001-001', 'NATURAL', 1, 'Round', '1/10', 1000, 100, '2026-10-01', 'old free text', 'x', 'x')`
       ).run()
 
-      runMigrations(old)
+      runMigrations(old, 3)
 
       expect(old.prepare(`SELECT value FROM settings WHERE key = 'schema_version'`).get()).toEqual({ value: '3' })
       expect(old.prepare(`SELECT * FROM master_options`).all()).toEqual([

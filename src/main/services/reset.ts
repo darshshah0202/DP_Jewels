@@ -3,13 +3,13 @@ import type Database from 'better-sqlite3'
 const BUSINESS_TABLES = [
   'buyer_payments',
   'supplier_payments',
+  'approval_results',
+  'approvals',
+  'stock_lots', // before rejection_actions: a kept lot points at its Keep
   'rejection_actions',
   'inspection_results',
   'inspections',
   'trading_batches',
-  'approval_results',
-  'approvals',
-  'stock_lots',
   'parties',
   'audit_log'
 ]

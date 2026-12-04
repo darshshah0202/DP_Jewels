@@ -291,17 +291,30 @@ export type InspectionResultCreateParsed = z.infer<typeof inspectionResultCreate
 export const inspectionResultVoidSchema = z.object({ id: z.number().int(), reason: voidReason })
 export type InspectionResultVoidInput = z.input<typeof inspectionResultVoidSchema>
 
-export const rejectionActionCreateSchema = z.object({
-  inspection_id: z.number().int(),
-  action_date: isoDate,
-  decision: rejectionDecisionSchema,
-  carats_mct: mct,
-  notes
-})
+/**
+ * Keep / Return to supplier. Give `inspection_id` to act on carats a buyer rejected, or only
+ * `batch_id` to act straight on the batch's In Hand stock.
+ */
+export const rejectionActionCreateSchema = z
+  .object({
+    inspection_id: z.number().int().optional(),
+    batch_id: z.number().int().optional(),
+    action_date: isoDate,
+    decision: rejectionDecisionSchema,
+    carats_mct: mct,
+    notes
+  })
+  .refine((v) => v.inspection_id !== undefined || v.batch_id !== undefined, {
+    message: 'Pick an inspection or a batch',
+    path: ['inspection_id']
+  })
 export type RejectionActionCreateInput = z.input<typeof rejectionActionCreateSchema>
 
 export const rejectionActionVoidSchema = z.object({ id: z.number().int(), reason: voidReason })
 export type RejectionActionVoidInput = z.input<typeof rejectionActionVoidSchema>
+
+export const rejectionActionListSchema = z.object({ batchId: z.number().int() })
+export type RejectionActionListInput = z.input<typeof rejectionActionListSchema>
 
 // ===== Payments =====
 export const supplierPaymentCreateSchema = z.object({

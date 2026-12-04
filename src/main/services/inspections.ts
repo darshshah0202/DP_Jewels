@@ -5,15 +5,12 @@ import type {
   Inspection,
   InspectionResult,
   InspectionWithBalances,
-  PendingRejectedInspection,
-  RejectionAction,
-  RejectionDecision
+  PendingRejectedInspection
 } from '@shared/types'
 import type {
   InspectionCreateInput,
   InspectionResultCreateParsed,
-  InspectionUpdateInput,
-  RejectionActionCreateInput
+  InspectionUpdateInput
 } from '@shared/schemas'
 import { amount } from '@shared/units'
 import { IpcError } from '../ipcResult'
@@ -58,21 +55,6 @@ function toInspectionResult(row: Record<string, unknown>): InspectionResult {
     rejected_mct: row.rejected_mct as number,
     final_rate_paise: row.final_rate_paise as number,
     approved_amount_paise: row.approved_amount_paise as number,
-    notes: (row.notes as string | null) ?? null,
-    created_at: row.created_at as string,
-    updated_at: row.updated_at as string,
-    voided_at: (row.voided_at as string | null) ?? null,
-    void_reason: (row.void_reason as string | null) ?? null
-  }
-}
-
-function toRejectionAction(row: Record<string, unknown>): RejectionAction {
-  return {
-    id: row.id as number,
-    inspection_id: row.inspection_id as number,
-    action_date: row.action_date as string,
-    decision: row.decision as RejectionDecision,
-    carats_mct: row.carats_mct as number,
     notes: (row.notes as string | null) ?? null,
     created_at: row.created_at as string,
     updated_at: row.updated_at as string,
@@ -136,7 +118,9 @@ export function listPendingRejectedInspections(
       return {
         id: i.id,
         inspection_no: i.inspection_no,
+        batch_id: i.batch_id,
         batch_no: i.batch_no,
+        diamond_type: (db.prepare(`SELECT diamond_type FROM trading_batches WHERE id = ?`).get(i.batch_id) as { diamond_type: DiamondType }).diamond_type,
         buyer_name: i.buyer_name,
         pending_mct: i.balances.pending_rejected,
         last_rejected_date: lastRejected.d ?? i.date_sent
@@ -144,7 +128,8 @@ export function listPendingRejectedInspections(
     })
 }
 
-export function listEligibleBatches(db: Database.Database, diamondType: DiamondType): EligibleBatch[] {
+/** Batches with carats In Hand that can still be acted on (sent, kept or returned). */
+export function listEligibleBatches(db: Database.Database, diamondType?: DiamondType): EligibleBatch[] {
   return listBatches(db, { diamondType, showVoided: false })
     .filter((b) => b.balances.in_hand > 0 && !b.balances.is_paid)
     .map((b) => ({
@@ -367,67 +352,6 @@ export function voidInspectionResult(db: Database.Database, id: number, reason: 
     loadAndAssertBatchInvariants(db, inspection.batch_id)
     const after = db.prepare(`SELECT * FROM inspection_results WHERE id = ?`).get(id) as Record<string, unknown>
     writeAudit(db, 'inspection_results', id, 'VOID', before, toInspectionResult(after))
-  })
-  apply()
-}
-
-// ===== Rejection actions =====
-
-export function createRejectionAction(db: Database.Database, input: RejectionActionCreateInput): InspectionWithBalances {
-  const inspection = db.prepare(`SELECT * FROM inspections WHERE id = ?`).get(input.inspection_id) as
-    | Record<string, unknown>
-    | undefined
-  if (!inspection) throw new IpcError('NOT_FOUND', 'Inspection not found', 'inspection_id')
-  if (inspection.voided_at) throw new IpcError('VALIDATION', 'This inspection has been voided')
-  if (input.action_date < (inspection.date_sent as string)) {
-    throw new IpcError('VALIDATION', "Action date can't be before the date sent", 'action_date')
-  }
-
-  const apply = db.transaction(() => {
-    const now = nowIso()
-    const info = db
-      .prepare(
-        `INSERT INTO rejection_actions (inspection_id, action_date, decision, carats_mct, notes, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(input.inspection_id, input.action_date, input.decision, input.carats_mct, input.notes ?? null, now, now)
-    const id = Number(info.lastInsertRowid)
-
-    loadAndAssertInspectionInvariants(db, input.inspection_id)
-    loadAndAssertBatchInvariants(db, inspection.batch_id as number)
-
-    const after = db.prepare(`SELECT * FROM rejection_actions WHERE id = ?`).get(id) as Record<string, unknown>
-    writeAudit(db, 'rejection_actions', id, 'CREATE', null, toRejectionAction(after))
-  })
-  apply()
-
-  return getInspectionWithBalances(db, input.inspection_id)
-}
-
-export function voidRejectionAction(db: Database.Database, id: number, reason: string): void {
-  const current = db.prepare(`SELECT * FROM rejection_actions WHERE id = ?`).get(id) as
-    | Record<string, unknown>
-    | undefined
-  if (!current) throw new IpcError('NOT_FOUND', 'Rejection action not found')
-  if (current.voided_at) throw new IpcError('VALIDATION', 'This action is already voided')
-
-  const inspection = db.prepare(`SELECT batch_id FROM inspections WHERE id = ?`).get(current.inspection_id) as {
-    batch_id: number
-  }
-
-  const apply = db.transaction(() => {
-    const before = toRejectionAction(current)
-    const now = nowIso()
-    db.prepare(`UPDATE rejection_actions SET voided_at = ?, void_reason = ?, updated_at = ? WHERE id = ?`).run(
-      now,
-      reason,
-      now,
-      id
-    )
-    loadAndAssertInspectionInvariants(db, current.inspection_id as number)
-    loadAndAssertBatchInvariants(db, inspection.batch_id)
-    const after = db.prepare(`SELECT * FROM rejection_actions WHERE id = ?`).get(id) as Record<string, unknown>
-    writeAudit(db, 'rejection_actions', id, 'VOID', before, toRejectionAction(after))
   })
   apply()
 }
