@@ -152,8 +152,6 @@ export function BatchDrawer({
                   <span className="text-right tabular">{formatINR(batch.balances.buyer_receivable_paise)}</span>
                   <span className="text-text-muted">Remarks</span>
                   <span className="whitespace-pre-wrap break-words text-right">{batch.remarks || '—'}</span>
-                  <span className="text-text-muted">Profit</span>
-                  <span className="text-right tabular font-medium">{formatINR(batch.balances.profit_paise)}</span>
                 </div>
 
                 <BalanceBar

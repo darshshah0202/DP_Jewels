@@ -85,20 +85,18 @@ export function TradingPage(): React.JSX.Element {
     let supplierPayable = 0
     let unpaidCount = 0
     let buyerOutstanding = 0
-    let profit = 0
     for (const b of batches) {
       inHand += b.balances.in_hand
       inInspection += b.balances.in_inspection
       sold += b.balances.sold
       returned += b.balances.returned_to_supplier
       buyerOutstanding += b.balances.buyer_outstanding_paise
-      profit += b.balances.profit_paise
       if (!b.balances.is_paid && b.balances.sold > 0) {
         supplierPayable += b.balances.supplier_payable_paise
         unpaidCount += 1
       }
     }
-    return { inHand, inInspection, sold, returned, supplierPayable, unpaidCount, buyerOutstanding, profit }
+    return { inHand, inInspection, sold, returned, supplierPayable, unpaidCount, buyerOutstanding }
   }, [batches])
 
   const columns: ColumnDef<TradingBatchWithBalances, unknown>[] = [
@@ -124,7 +122,6 @@ export function TradingPage(): React.JSX.Element {
     { id: 'supplier_rate', header: 'Supplier Rate', cell: (c) => <span className="tabular">{formatINR(c.row.original.supplier_rate_paise)}</span> },
     { id: 'supplier_payable', header: 'Supplier Payable', cell: (c) => <span className="tabular">{formatINR(c.row.original.balances.supplier_payable_paise)}</span> },
     { id: 'buyer_receivable', header: 'Buyer Receivable', cell: (c) => <span className="tabular">{formatINR(c.row.original.balances.buyer_receivable_paise)}</span> },
-    { id: 'profit', header: 'Profit', cell: (c) => <span className="tabular font-medium">{formatINR(c.row.original.balances.profit_paise)}</span> },
     { accessorKey: 'date_received', header: 'Date Received', cell: (c) => formatDate(c.row.original.date_received) }
   ]
 
@@ -163,10 +160,11 @@ export function TradingPage(): React.JSX.Element {
         <KpiCard label="In Inspection" value={formatCarats(kpis.inInspection).replace(' ct', '')} unit="ct" tone="warning" />
         <KpiCard label="Returned to Supplier" value={formatCarats(kpis.returned).replace(' ct', '')} unit="ct" tone="accent" />
       </div>
-      <div className="mb-6 grid grid-cols-3 gap-4">
+      {/* Profit is intentionally not shown on the Trading page (client request). It is still
+          calculated and shown in the Batch Statement PDF and the Dashboard money snapshot. */}
+      <div className="mb-6 grid grid-cols-2 gap-4">
         <KpiCard label="Supplier Payable" value={formatINR(kpis.supplierPayable).replace('₹', '')} unit="₹" subtitle={`${kpis.unpaidCount} batches`} tone="warning" />
         <KpiCard label="Buyer Outstanding" value={formatINR(kpis.buyerOutstanding).replace('₹', '')} unit="₹" tone="accent" />
-        <KpiCard label="Profit" value={formatINR(kpis.profit).replace('₹', '')} unit="₹" tone="success" />
       </div>
 
       <div className="mb-4 flex items-center justify-between gap-3">

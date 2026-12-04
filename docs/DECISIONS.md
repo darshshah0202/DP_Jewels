@@ -168,3 +168,9 @@ Owner's answers on 2026-11-24 decided the open points below.
 
   The default source is `C:\DP Jewels\data`. Any other folder can be picked.
 - **Not tested on a real pendrive.** None was attached to the build laptop, so drive letters were simulated with `subst`. A real pull also removes the program's own files from under the running process. In that case Electron may crash outright instead of showing the overlay. Data recovery on the next launch is the same either way. Launch time was measured only from the internal NVMe drive; see the report.
+
+## Client changes (Dec 2026)
+
+### Task 1 — Profit hidden on the Trading page
+- The Trading page no longer shows the Profit KPI card, the Profit column, or the Profit line in the batch drawer.
+- `profit_paise` is still calculated. It still appears in the Batch Statement and Lot Statement PDFs, the Dashboard money snapshot, the Natural/Lab Grown pages, the lot drawer and the Help dialog. These were left unchanged until the client decides.
