@@ -198,3 +198,24 @@ Owner's answers on 2026-11-24 decided the open points below.
   - The lot drawer shows "Kept from TRD-…".
   - The Batch Statement PDF has a "Kept into Stock" row.
 - **Spec.** CLAUDE.md §5.4 and Scenario 3 are updated to match.
+
+### Task 3: Supplier Ledger
+- **What an invoice is.** One supplier invoice = one trading batch. The supplier invoices the whole lot at once (total ct × supplier rate), and the client takes the goods over time.
+- **Taken and pending.**
+  - **Taken** = carats sold to buyers (approved on an inspection) + carats kept into own stock.
+  - **Pending** = in hand + at a buyer for inspection + rejected awaiting a decision.
+  - **Taken on** lists every result date (sold) and Keep date (kept).
+- **Invoice number.** Migration 005 adds an optional `trading_batches.invoice_no`.
+  - Entered on Receive Stock, or later from the batch drawer ⋯ → Set invoice no. This is allowed even on a paid batch, because it's only a reference.
+  - When it's blank, the TRD number is shown instead.
+- **Checks.**
+  - Invoiced = taken + pending + returned. Returned has to be included, because returned goods are neither taken nor pending.
+  - Kept carats = carats in the active Natural / Lab Grown lots created by those Keeps.
+  - Both are recomputed from the raw rows, not from the batch balances, so they really cross-check. Any difference shows as an amber warning on the page and in the PDF.
+- **Status.** Comes from supplier payments, measured against the payable for the taken carats:
+  - **Paid**: a payment covers the payable.
+  - **Unpaid**: no payment.
+  - **Partly paid**: a payment below the payable. With today's one-full-payment-per-batch rule this can't happen; the filter is there in case partial payments are added later.
+  - **Nothing due**: nothing taken yet. This status appears only under "All".
+- **Not included.** Owned Add Stock purchases are not in the Supplier Ledger (agreed). They are treated as paid up front.
+- **Refresh.** Ledger queries refresh after any successful save, through a global mutation hook in `main.tsx`.

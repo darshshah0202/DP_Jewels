@@ -41,6 +41,7 @@ import {
   rejectionActionCreateSchema,
   rejectionActionVoidSchema,
   rejectionActionListSchema,
+  supplierLedgerFiltersSchema,
   supplierPaymentCreateSchema,
   supplierPaymentVoidSchema,
   buyerPaymentCreateSchema,
@@ -136,6 +137,7 @@ import {
   listInspectionResults,
 } from './services/inspections'
 import { createRejectionAction, listRejectionActions, voidRejectionAction } from './services/rejectionActions'
+import { getSupplierLedger } from './services/ledgers'
 import {
   listPayableBatches,
   getSupplierPayment,
@@ -164,7 +166,8 @@ import {
   exportMovementsReport,
   exportStockReport,
   exportSupplierVoucher,
-  exportTransactionsReport
+  exportTransactionsReport,
+  exportSupplierLedger
 } from './services/pdfExport'
 
 export function registerIpcHandlers(db: Database.Database, mainWindow: BrowserWindow): void {
@@ -533,6 +536,11 @@ export function registerIpcHandlers(db: Database.Database, mainWindow: BrowserWi
   })
 
   // ===== PDF exports =====
+  handle('pdf:supplierLedger', (payload: unknown) => exportSupplierLedger(db, supplierLedgerFiltersSchema.parse(payload ?? {})))
+
+  // ===== Ledgers (read-only) =====
+  handle('ledgers:supplier', (payload: unknown) => getSupplierLedger(db, supplierLedgerFiltersSchema.parse(payload ?? {})))
+
   handle('pdf:batchStatement', (payload: { batchId: number }) => exportBatchStatement(db, payload.batchId))
   handle('pdf:supplierVoucher', (payload: { paymentId: number }) => exportSupplierVoucher(db, payload.paymentId))
   handle('pdf:lotStatement', (payload: { lotId: number }) => exportLotStatement(db, payload.lotId))

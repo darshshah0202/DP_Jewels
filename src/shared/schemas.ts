@@ -203,6 +203,8 @@ export const batchCreateSchema = z.object({
   total_mct: mct,
   supplier_rate_paise: paise,
   date_received: isoDate,
+  /** The supplier's invoice number (optional). */
+  invoice_no: z.string().trim().max(100).optional(),
   remarks: notes,
   // Same meaning as on lots: add the remark to the saved REMARK list on save.
   save_remark_to_list: z.boolean().optional()
@@ -413,3 +415,14 @@ export const dataMoveSchema = z.object({
   password: z.string().min(1)
 })
 export type DataMoveInput = z.input<typeof dataMoveSchema>
+
+// ===== Ledgers =====
+const ledgerStatusFilter = z.enum(['ALL', 'PAID', 'PARTLY_PAID', 'UNPAID', 'NOTHING_DUE']).optional()
+
+export const supplierLedgerFiltersSchema = z.object({
+  supplierId: z.number().int().optional(),
+  dateFrom: isoDate.optional(),
+  dateTo: isoDate.optional(),
+  status: ledgerStatusFilter
+})
+export type SupplierLedgerFilters = z.infer<typeof supplierLedgerFiltersSchema>

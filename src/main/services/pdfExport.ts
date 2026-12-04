@@ -10,8 +10,11 @@ import {
   buildMovementsReportHtml,
   buildStockReportHtml,
   buildSupplierVoucherHtml,
-  buildTransactionsReportHtml
+  buildTransactionsReportHtml,
+  buildSupplierLedgerHtml
 } from '../pdf/templates/reports'
+import { getSupplierLedger } from './ledgers'
+import type { SupplierLedgerFilters } from '@shared/schemas'
 import { getSettings } from './settings'
 import { getLotWithBalances, listLots } from './lots'
 import { getBatchWithBalances } from './batches'
@@ -105,4 +108,31 @@ export async function exportMovementsReport(
   const html = buildMovementsReportHtml(settings.business_name, movements, batchNo)
   const buffer = await renderHtmlToPdf(html)
   return saveAndOpenPdf(buffer, batchNo ? `${batchNo}-movements.pdf` : 'movements-report.pdf')
+}
+
+function describeFilters(db: Database.Database, parts: Array<string | false | undefined>, partyId?: number): string {
+  const all = parts.filter(Boolean) as string[]
+  if (partyId) {
+    const p = db.prepare(`SELECT name FROM parties WHERE id = ?`).get(partyId) as { name: string } | undefined
+    if (p) all.unshift(p.name)
+  }
+  return all.join(' · ') || 'All'
+}
+
+const STATUS_TEXT: Record<string, string> = { PAID: 'Paid', PARTLY_PAID: 'Partly paid', UNPAID: 'Unpaid', NOTHING_DUE: 'Nothing due' }
+
+export async function exportSupplierLedger(db: Database.Database, filters: SupplierLedgerFilters): Promise<SaveResult> {
+  const settings = getSettings(db)
+  const ledger = getSupplierLedger(db, filters)
+  const summary = describeFilters(
+    db,
+    [
+      filters.status && filters.status !== 'ALL' && STATUS_TEXT[filters.status],
+      filters.dateFrom && `from ${filters.dateFrom}`,
+      filters.dateTo && `to ${filters.dateTo}`
+    ],
+    filters.supplierId
+  )
+  const buffer = await renderHtmlToPdf(buildSupplierLedgerHtml(settings.business_name, ledger, summary))
+  return saveAndOpenPdf(buffer, 'supplier-ledger.pdf')
 }

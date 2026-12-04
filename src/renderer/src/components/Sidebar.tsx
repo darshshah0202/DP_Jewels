@@ -4,6 +4,7 @@ import {
   FlaskConical,
   ArrowLeftRight,
   List,
+  BookOpen,
   Users,
   Settings,
   ChevronsLeft,
@@ -21,6 +22,7 @@ const ICONS: Record<PageId, LucideIcon> = {
   lab_grown: FlaskConical,
   trading: ArrowLeftRight,
   transactions: List,
+  supplier_ledger: BookOpen,
   parties: Users,
   settings: Settings
 }

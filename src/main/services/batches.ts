@@ -22,6 +22,7 @@ function toBatch(row: Record<string, unknown>): TradingBatch {
     total_mct: row.total_mct as number,
     supplier_rate_paise: row.supplier_rate_paise as number,
     date_received: row.date_received as string,
+    invoice_no: (row.invoice_no as string | null) ?? null,
     remarks: (row.remarks as string | null) ?? null,
     created_at: row.created_at as string,
     updated_at: row.updated_at as string,
@@ -80,9 +81,9 @@ export function listBatches(db: Database.Database, filters: BatchListInput): Tra
     params.push(filters.dateTo)
   }
   if (filters.search) {
-    clauses.push('(tb.batch_no LIKE ? OR p.name LIKE ? OR tb.shape LIKE ? OR tb.size LIKE ?)')
+    clauses.push('(tb.batch_no LIKE ? OR p.name LIKE ? OR tb.shape LIKE ? OR tb.size LIKE ? OR tb.invoice_no LIKE ?)')
     const term = `%${filters.search}%`
-    params.push(term, term, term, term)
+    params.push(term, term, term, term, term)
   }
 
   const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : ''
@@ -145,8 +146,8 @@ export function createBatch(db: Database.Database, input: BatchCreateInput): Tra
       .prepare(
         `INSERT INTO trading_batches
            (batch_no, diamond_type, supplier_id, shape, size, colour, clarity, total_mct,
-            supplier_rate_paise, date_received, remarks, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            supplier_rate_paise, date_received, invoice_no, remarks, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         batchNo,
@@ -159,6 +160,7 @@ export function createBatch(db: Database.Database, input: BatchCreateInput): Tra
         input.total_mct,
         input.supplier_rate_paise,
         input.date_received,
+        input.invoice_no || null,
         remarks,
         now,
         now
@@ -183,7 +185,11 @@ export function updateBatch(db: Database.Database, input: BatchUpdateInput): Tra
   const activePayment = db
     .prepare(`SELECT 1 FROM supplier_payments WHERE batch_id = ? AND voided_at IS NULL`)
     .get(input.id)
-  if (activePayment) throw new IpcError('LOCKED', 'Void the supplier payment first')
+  // The invoice number is a reference only, so it can still be set on a paid batch.
+  const onlyInvoiceNo = Object.entries(input).every(
+    ([key, value]) => ['id', 'editReason', 'invoice_no'].includes(key) || value === undefined
+  )
+  if (activePayment && !onlyInvoiceNo) throw new IpcError('LOCKED', 'Void the supplier payment first')
 
   const before = getBatchWithBalances(db, input.id)
 
@@ -206,6 +212,7 @@ export function updateBatch(db: Database.Database, input: BatchUpdateInput): Tra
     if (input.total_mct !== undefined) set('total_mct', input.total_mct)
     if (input.supplier_rate_paise !== undefined) set('supplier_rate_paise', input.supplier_rate_paise)
     if (input.date_received !== undefined) set('date_received', input.date_received)
+    if (input.invoice_no !== undefined) set('invoice_no', input.invoice_no || null)
     const remarks = resolveRemark(db, input.remarks, input.save_remark_to_list)
     if (remarks !== undefined) set('remarks', remarks)
     set('updated_at', nowIso())

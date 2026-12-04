@@ -2,6 +2,8 @@ import { formatCarats, formatDate, formatINR } from '@shared/format'
 import { renderReportShell, escapeHtml } from './shared'
 import type {
   EventRow,
+  LedgerStatus,
+  SupplierLedger,
   InspectionWithBalances,
   MovementRow,
   StockLotWithBalances,
@@ -229,4 +231,76 @@ export function buildMovementsReportHtml(
     subtitle: batchNo ?? 'All batches',
     bodyHtml
   })
+}
+
+// ===== 7. Supplier Ledger =====
+const LEDGER_STATUS_LABEL: Record<LedgerStatus, string> = {
+  PAID: 'Paid',
+  PARTLY_PAID: 'Partly paid',
+  UNPAID: 'Unpaid',
+  NOTHING_DUE: 'Nothing due'
+}
+
+function warningHtml(text: string): string {
+  return `<p style="margin: 8px 0; padding: 6px 10px; border: 1px solid #d97706; border-radius: 6px; background: #fff7ed; color: #9a3412; font-size: 10.5px;">⚠ ${escapeHtml(text)}</p>`
+}
+
+export function buildSupplierLedgerHtml(businessName: string, ledger: SupplierLedger, filterSummary: string): string {
+  const t = ledger.totals
+  const invoiceRows = ledger.invoices
+    .map(
+      (i) => `<tr>
+        <td>${formatDate(i.date)}</td>
+        <td>${escapeHtml(i.invoice_no ?? '—')}</td>
+        <td>${escapeHtml(i.batch_no)}</td>
+        <td>${escapeHtml(i.supplier_name)}</td>
+        <td class="num">${formatCarats(i.total_mct)}</td>
+        <td class="num">${formatINR(i.invoice_amount_paise)}</td>
+        <td class="num">${formatINR(i.payable_paise)}</td>
+        <td class="num">${formatINR(i.paid_paise)}</td>
+        <td><span class="chip">${LEDGER_STATUS_LABEL[i.status]}</span></td>
+      </tr>`
+    )
+    .join('')
+  const pendingRows = ledger.invoices
+    .map(
+      (i) => `<tr>
+        <td>${escapeHtml(i.invoice_no ?? i.batch_no)}</td>
+        <td class="num">${formatCarats(i.total_mct)}</td>
+        <td class="num">${formatCarats(i.taken_mct)}</td>
+        <td class="num">${formatCarats(i.pending_mct)}</td>
+        <td class="num">${formatCarats(i.returned_mct)}</td>
+        <td>${i.takes.map((k) => `${formatDate(k.date)}: ${formatCarats(k.carats_mct)} ${k.kind === 'KEPT' ? 'kept' : 'sold'}`).join('<br/>') || '—'}</td>
+      </tr>`
+    )
+    .join('')
+
+  const warnings: string[] = []
+  for (const i of ledger.invoices) {
+    if (i.tally_diff_mct !== 0)
+      warnings.push(`${i.invoice_no ?? i.batch_no}: invoiced ${formatCarats(i.total_mct)} ≠ taken + pending + returned (difference ${formatCarats(i.tally_diff_mct)})`)
+    if (i.stock_diff_mct !== 0)
+      warnings.push(`${i.invoice_no ?? i.batch_no}: kept ${formatCarats(i.kept_mct)} but stock lots hold ${formatCarats(i.in_stock_mct)} (difference ${formatCarats(i.stock_diff_mct)})`)
+  }
+
+  const bodyHtml = `
+    ${warnings.map(warningHtml).join('')}
+    <div class="section-title">Invoices</div>
+    <table>
+      <thead><tr><th>Date</th><th>Invoice No</th><th>Batch</th><th>Supplier</th><th>Carats</th><th>Invoice Amount</th><th>Payable (taken)</th><th>Paid</th><th>Status</th></tr></thead>
+      <tbody>${invoiceRows || '<tr><td colspan="9">No invoices.</td></tr>'}</tbody>
+      <tfoot class="totals"><tr><td colspan="4">Total</td><td class="num">${formatCarats(t.total_mct)}</td><td class="num">${formatINR(t.invoice_amount_paise)}</td><td class="num">${formatINR(t.payable_paise)}</td><td class="num">${formatINR(t.paid_paise)}</td><td></td></tr></tfoot>
+    </table>
+    <div class="section-title">Taken and pending</div>
+    <table>
+      <thead><tr><th>Invoice</th><th>Invoiced</th><th>Taken</th><th>Pending</th><th>Returned</th><th>Taken on</th></tr></thead>
+      <tbody>${pendingRows || '<tr><td colspan="6">No invoices.</td></tr>'}</tbody>
+      <tfoot class="totals"><tr><td>Total</td><td class="num">${formatCarats(t.total_mct)}</td><td class="num">${formatCarats(t.taken_mct)}</td><td class="num">${formatCarats(t.pending_mct)}</td><td class="num">${formatCarats(t.returned_mct)}</td><td></td></tr></tfoot>
+    </table>
+    <p style="font-size: 10px; color: #5b6474; margin-top: 8px;">
+      Invoiced = taken + pending + returned. Taken = sold to buyers + kept into own stock (${formatCarats(t.kept_mct)} kept; ${formatCarats(t.in_stock_mct)} in stock lots).
+      Balance to pay: <strong>${formatINR(t.balance_paise)}</strong>.
+    </p>
+  `
+  return renderReportShell({ businessName, reportTitle: 'Supplier Ledger', subtitle: filterSummary, bodyHtml })
 }

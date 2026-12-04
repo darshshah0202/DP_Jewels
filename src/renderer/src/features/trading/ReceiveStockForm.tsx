@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '../../components/ui/sheet'
 import { Button } from '../../components/ui/button'
 import { Label } from '../../components/ui/label'
+import { Input } from '../../components/ui/input'
 import { CaratInput } from '../../components/CaratInput'
 import { MoneyInput } from '../../components/MoneyInput'
 import { DateInput } from '../../components/DateInput'
@@ -37,6 +38,7 @@ export function ReceiveStockForm({
   const [date, setDate] = useState(todayIso())
   const [ratePaise, setRatePaise] = useState<number | null>(null)
   const [remark, setRemark] = useState<RemarkValue>(EMPTY_REMARK)
+  const [invoiceNo, setInvoiceNo] = useState('')
 
   useEffect(() => {
     if (open) {
@@ -50,6 +52,7 @@ export function ReceiveStockForm({
       setDate(todayIso())
       setRatePaise(null)
       setRemark(EMPTY_REMARK)
+      setInvoiceNo('')
     }
   }, [open, defaultDiamondType])
 
@@ -74,6 +77,7 @@ export function ReceiveStockForm({
           total_mct: totalMct!,
           supplier_rate_paise: ratePaise!,
           date_received: date,
+          invoice_no: invoiceNo.trim() || undefined,
           remarks: remark.text.trim() || undefined,
           save_remark_to_list: remark.saveToList
         })
@@ -170,6 +174,11 @@ export function ReceiveStockForm({
             <div className="flex h-9 items-center rounded-[8px] border border-dashed border-accent/40 bg-accent/5 px-3 text-sm font-medium tabular text-accent">
               {formatINR(estimate)}
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="receive-invoice">Supplier Invoice No (optional)</Label>
+            <Input id="receive-invoice" value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} />
           </div>
 
           <div className="space-y-1.5">

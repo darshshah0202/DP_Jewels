@@ -158,6 +158,7 @@ export interface TradingBatch {
   total_mct: number
   supplier_rate_paise: number
   date_received: string
+  invoice_no: string | null
   remarks: string | null
   created_at: string
   updated_at: string
@@ -525,3 +526,69 @@ export interface BackupStatus {
   /** False when the second folder is set but missing right now (e.g. USB drive unplugged) */
   mirrorAvailable: boolean
 }
+
+// ===== Ledgers =====
+export type LedgerStatus = 'PAID' | 'PARTLY_PAID' | 'UNPAID' | 'NOTHING_DUE'
+
+/** A date on which goods from a supplier invoice were taken: sold to a buyer or kept. */
+export interface SupplierLedgerTake {
+  date: string
+  kind: 'SOLD' | 'KEPT'
+  carats_mct: number
+  /** Inspection number (sold) or the lot number the Keep created (kept). */
+  ref_no: string
+}
+
+/** One supplier invoice = one trading batch. */
+export interface SupplierLedgerInvoice {
+  batch_id: number
+  batch_no: string
+  invoice_no: string | null
+  supplier_id: number
+  supplier_name: string
+  diamond_type: DiamondType
+  date: string
+  shape: string
+  size: string
+  total_mct: number
+  rate_paise: number
+  invoice_amount_paise: number
+  sold_mct: number
+  kept_mct: number
+  taken_mct: number
+  pending_mct: number
+  returned_mct: number
+  /** Carats of the active Natural / Lab Grown lots created by this invoice's Keeps. */
+  in_stock_mct: number
+  takes: SupplierLedgerTake[]
+  payable_paise: number
+  paid_paise: number
+  balance_paise: number
+  paid_date: string | null
+  status: LedgerStatus
+  /** total − (taken + pending + returned). Must be 0. */
+  tally_diff_mct: number
+  /** kept − carats in the lots those Keeps created. Must be 0. */
+  stock_diff_mct: number
+}
+
+export interface SupplierLedger {
+  invoices: SupplierLedgerInvoice[]
+  totals: {
+    total_mct: number
+    taken_mct: number
+    sold_mct: number
+    kept_mct: number
+    pending_mct: number
+    returned_mct: number
+    in_stock_mct: number
+    invoice_amount_paise: number
+    payable_paise: number
+    paid_paise: number
+    balance_paise: number
+    tally_diff_mct: number
+    stock_diff_mct: number
+  }
+}
+
+export type LedgerModule = 'NATURAL' | 'LAB_GROWN' | 'TRADING'

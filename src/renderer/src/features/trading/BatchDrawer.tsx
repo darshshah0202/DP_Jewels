@@ -9,6 +9,8 @@ import { BalanceBar } from '../../components/BalanceBar'
 import { Timeline, type TimelineEvent } from '../../components/Timeline'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../components/ui/dropdown-menu'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../components/ui/dialog'
+import { Input } from '../../components/ui/input'
 import { SendInspectionForm } from './SendInspectionForm'
 import { RecordInspectionResultForm } from './RecordInspectionResultForm'
 import { HandleRejectedForm } from './HandleRejectedForm'
@@ -79,6 +81,18 @@ export function BatchDrawer({
       setVoidActionId(null)
     },
     onError: (error) => toast.error(error instanceof ApiCallError ? error.message : 'Could not void')
+  })
+
+  const [invoiceOpen, setInvoiceOpen] = useState(false)
+  const [invoiceDraft, setInvoiceDraft] = useState('')
+  const invoiceMutation = useMutation({
+    mutationFn: () => unwrap(window.api.batches.update({ id: batchId!, invoice_no: invoiceDraft.trim() })),
+    onSuccess: () => {
+      for (const key of ['batches', 'batch', 'ledger']) queryClient.invalidateQueries({ queryKey: [key] })
+      toast.success('Invoice number saved')
+      setInvoiceOpen(false)
+    },
+    onError: (error) => toast.error(error instanceof ApiCallError ? error.message : 'Could not save')
   })
 
   const voidMutation = useMutation({
@@ -180,6 +194,15 @@ export function BatchDrawer({
                         </button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent>
+                        <DropdownMenuItem
+                          disabled={!!batch.voided_at}
+                          onSelect={() => {
+                            setInvoiceDraft(batch.invoice_no ?? '')
+                            setInvoiceOpen(true)
+                          }}
+                        >
+                          {batch.invoice_no ? 'Edit invoice no' : 'Set invoice no'}
+                        </DropdownMenuItem>
                         <DropdownMenuItem destructive disabled={!!batch.voided_at} onSelect={() => setVoidOpen(true)}>
                           Void batch
                         </DropdownMenuItem>
@@ -194,6 +217,8 @@ export function BatchDrawer({
                   <span className="text-right">{batch.supplier_name}</span>
                   <span className="text-text-muted">Buyer(s)</span>
                   <span className="text-right">{batch.buyer_names.join(', ') || '—'}</span>
+                  <span className="text-text-muted">Supplier invoice</span>
+                  <span className="text-right">{batch.invoice_no ?? '—'}</span>
                   <span className="text-text-muted">Received</span>
                   <span className="text-right">{formatDate(batch.date_received)}</span>
                   <span className="text-text-muted">Supplier rate</span>
@@ -283,6 +308,28 @@ export function BatchDrawer({
             onConfirm={({ reason }) => reason && voidActionMutation.mutate(reason)}
           />
           <SupplierPaymentForm open={supplierPaymentOpen} onOpenChange={setSupplierPaymentOpen} lockedBatchId={batch.id} />
+          <Dialog open={invoiceOpen} onOpenChange={setInvoiceOpen}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Supplier invoice no — {batch.batch_no}</DialogTitle>
+                <DialogDescription>Shown in the Supplier Ledger. Leave empty to show the batch number.</DialogDescription>
+              </DialogHeader>
+              <Input
+                autoFocus
+                value={invoiceDraft}
+                onChange={(e) => setInvoiceDraft(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && invoiceMutation.mutate()}
+              />
+              <DialogFooter>
+                <Button variant="secondary" onClick={() => setInvoiceOpen(false)}>
+                  Cancel
+                </Button>
+                <Button disabled={invoiceMutation.isPending} onClick={() => invoiceMutation.mutate()}>
+                  Save
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
           <ConfirmDialog
             open={voidOpen}
             onOpenChange={setVoidOpen}

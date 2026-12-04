@@ -17,6 +17,7 @@ import { OwnedStockPage } from './features/owned/OwnedStockPage'
 import { TradingPage } from './features/trading/TradingPage'
 import { TransactionsPage } from './features/transactions/TransactionsPage'
 import { PartiesPage } from './features/parties/PartiesPage'
+import { SupplierLedgerPage } from './features/ledgers/SupplierLedgerPage'
 import { SettingsPage } from './features/settings/SettingsPage'
 
 const TITLES: Record<PageId, string> = {
@@ -25,6 +26,7 @@ const TITLES: Record<PageId, string> = {
   lab_grown: 'Lab Grown Diamonds',
   trading: 'Trading',
   transactions: 'All Transactions',
+  supplier_ledger: 'Supplier Ledger',
   parties: 'Parties',
   settings: 'Settings'
 }
@@ -41,6 +43,8 @@ function PageContent({ page, onNavigate }: { page: PageId; onNavigate: (page: Pa
       return <TradingPage />
     case 'transactions':
       return <TransactionsPage />
+    case 'supplier_ledger':
+      return <SupplierLedgerPage />
     case 'parties':
       return <PartiesPage />
     case 'settings':

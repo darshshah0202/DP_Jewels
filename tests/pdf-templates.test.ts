@@ -28,6 +28,7 @@ const batch: TradingBatchWithBalances = {
   total_mct: 60000,
   supplier_rate_paise: 450000,
   date_received: '2026-06-25',
+  invoice_no: null,
   remarks: null,
   created_at: '',
   updated_at: '',

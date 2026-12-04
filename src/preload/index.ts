@@ -23,6 +23,7 @@ import type {
   Party,
   PayableBatch,
   PendingRejectedInspection,
+  SupplierLedger,
   RejectionAction,
   RejectionActionCreated,
   Settings,
@@ -69,6 +70,7 @@ import type {
   RejectionActionCreateInput,
   RejectionActionVoidInput,
   RejectionActionListInput,
+  SupplierLedgerFilters,
   BackupRestoreInput,
   DataResetInput,
   DataMoveInput,
@@ -277,7 +279,13 @@ const api = {
     }): Promise<ApiResult<{ savedPath: string | null; outsideDrive: boolean }>> =>
       ipcRenderer.invoke('pdf:transactionsReport', payload),
     movementsReport: (payload?: MovementsListInput): Promise<ApiResult<{ savedPath: string | null; outsideDrive: boolean }>> =>
-      ipcRenderer.invoke('pdf:movementsReport', payload)
+      ipcRenderer.invoke('pdf:movementsReport', payload),
+    supplierLedger: (payload: SupplierLedgerFilters): Promise<ApiResult<{ savedPath: string | null; outsideDrive: boolean }>> =>
+      ipcRenderer.invoke('pdf:supplierLedger', payload)
+  },
+  ledgers: {
+    supplier: (payload: SupplierLedgerFilters): Promise<ApiResult<SupplierLedger>> =>
+      ipcRenderer.invoke('ledgers:supplier', payload)
   },
   system: {
     onStorageLost: (callback: () => void): (() => void) => {
