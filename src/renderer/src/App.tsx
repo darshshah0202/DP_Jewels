@@ -18,6 +18,7 @@ import { TradingPage } from './features/trading/TradingPage'
 import { TransactionsPage } from './features/transactions/TransactionsPage'
 import { PartiesPage } from './features/parties/PartiesPage'
 import { SupplierLedgerPage } from './features/ledgers/SupplierLedgerPage'
+import { PartyLedgerPage } from './features/ledgers/PartyLedgerPage'
 import { SettingsPage } from './features/settings/SettingsPage'
 
 const TITLES: Record<PageId, string> = {
@@ -27,6 +28,7 @@ const TITLES: Record<PageId, string> = {
   trading: 'Trading',
   transactions: 'All Transactions',
   supplier_ledger: 'Supplier Ledger',
+  party_ledger: 'Party Ledger',
   parties: 'Parties',
   settings: 'Settings'
 }
@@ -45,6 +47,8 @@ function PageContent({ page, onNavigate }: { page: PageId; onNavigate: (page: Pa
       return <TransactionsPage />
     case 'supplier_ledger':
       return <SupplierLedgerPage />
+    case 'party_ledger':
+      return <PartyLedgerPage />
     case 'parties':
       return <PartiesPage />
     case 'settings':

@@ -5,6 +5,7 @@ export type PageId =
   | 'trading'
   | 'transactions'
   | 'supplier_ledger'
+  | 'party_ledger'
   | 'parties'
   | 'settings'
 
@@ -19,7 +20,8 @@ export const PRIMARY_NAV: NavItem[] = [
   { id: 'lab_grown', label: 'Lab Grown Diamonds' },
   { id: 'trading', label: 'Trading' },
   { id: 'transactions', label: 'All Transactions' },
-  { id: 'supplier_ledger', label: 'Supplier Ledger' }
+  { id: 'supplier_ledger', label: 'Supplier Ledger' },
+  { id: 'party_ledger', label: 'Party Ledger' }
 ]
 
 export const SECONDARY_NAV: NavItem[] = [

@@ -426,3 +426,13 @@ export const supplierLedgerFiltersSchema = z.object({
   status: ledgerStatusFilter
 })
 export type SupplierLedgerFilters = z.infer<typeof supplierLedgerFiltersSchema>
+
+export const partyLedgerFiltersSchema = z.object({
+  status: ledgerStatusFilter,
+  module: z.enum(['ALL', 'NATURAL', 'LAB_GROWN', 'TRADING']).optional(),
+  side: z.enum(['ALL', 'BUYER', 'SUPPLIER']).optional(),
+  partyId: z.number().int().optional(),
+  dateFrom: isoDate.optional(),
+  dateTo: isoDate.optional()
+})
+export type PartyLedgerFilters = z.infer<typeof partyLedgerFiltersSchema>

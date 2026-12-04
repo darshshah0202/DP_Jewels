@@ -1,12 +1,18 @@
 import type Database from 'better-sqlite3'
 import type {
+  DiamondType,
   LedgerStatus,
+  PartyLedger,
+  PartyLedgerRow,
   SupplierLedger,
   SupplierLedgerInvoice,
   SupplierLedgerTake
 } from '@shared/types'
-import type { SupplierLedgerFilters } from '@shared/schemas'
+import type { PartyLedgerFilters, SupplierLedgerFilters } from '@shared/schemas'
 import { listBatches } from './batches'
+import { listApprovals } from './approvals'
+import { listInspections } from './inspections'
+import { listLots } from './lots'
 
 /**
  * Both ledgers are read-only views over existing records — nothing new is stored.
@@ -127,6 +133,163 @@ export function getSupplierLedger(db: Database.Database, filters: SupplierLedger
       balance_paise: sum((i) => i.balance_paise),
       tally_diff_mct: sum((i) => i.tally_diff_mct),
       stock_diff_mct: sum((i) => i.stock_diff_mct)
+    }
+  }
+}
+
+// ===== Party Ledger =====
+//
+// One row per document with a party:
+//   Supplier side — a Natural / Lab Grown purchase (Add Stock; paid up front, so always Paid)
+//                   and a trading batch (owed for sold + kept carats, settled by the supplier
+//                   payment). Lots created by a Keep are part of their batch, not separate rows.
+//   Buyer side    — an approval (owned stock) or an inspection (trading): approved carats,
+//                   receivable, buyer payments received.
+// balance = amount − paid. The running balance is per party and side (what that party owes
+// you / you owe them), accumulated in date order over the rows shown.
+
+const TYPES: DiamondType[] = ['NATURAL', 'LAB_GROWN']
+
+export function getPartyLedger(db: Database.Database, filters: PartyLedgerFilters): PartyLedger {
+  const rows: Omit<PartyLedgerRow, 'running_balance_paise'>[] = []
+  const partyType = new Map(
+    (db.prepare(`SELECT id, diamond_type FROM parties`).all() as { id: number; diamond_type: DiamondType }[]).map((p) => [
+      p.id,
+      p.diamond_type
+    ])
+  )
+
+  for (const type of TYPES) {
+    for (const lot of listLots(db, { diamond_type: type, showVoided: false })) {
+      if (lot.source_action_id !== null) continue
+      rows.push({
+        key: `lot-${lot.id}`,
+        date: lot.purchase_date,
+        doc_no: lot.lot_no,
+        invoice_no: lot.invoice_no,
+        kind: 'PURCHASE',
+        side: 'SUPPLIER',
+        module: type,
+        party_id: lot.supplier_id,
+        party_name: lot.supplier_name,
+        party_diamond_type: type,
+        carats_mct: lot.carats_mct,
+        amount_paise: lot.purchase_amount_paise,
+        paid_paise: lot.purchase_amount_paise,
+        balance_paise: 0,
+        status: 'PAID',
+        lot_id: lot.id,
+        batch_id: null
+      })
+    }
+  }
+
+  const paymentSql = db.prepare(`SELECT amount_paise FROM supplier_payments WHERE batch_id = ? AND voided_at IS NULL`)
+  for (const b of listBatches(db, { showVoided: false })) {
+    const paid = (paymentSql.get(b.id) as { amount_paise: number } | undefined)?.amount_paise ?? 0
+    const amount = b.balances.supplier_payable_paise
+    rows.push({
+      key: `batch-${b.id}`,
+      date: b.date_received,
+      doc_no: b.batch_no,
+      invoice_no: b.invoice_no,
+      kind: 'TRADING_SUPPLY',
+      side: 'SUPPLIER',
+      module: 'TRADING',
+      party_id: b.supplier_id,
+      party_name: b.supplier_name,
+      party_diamond_type: b.diamond_type,
+      carats_mct: b.balances.payable_mct,
+      amount_paise: amount,
+      paid_paise: paid,
+      balance_paise: amount - paid,
+      status: ledgerStatus(amount, paid),
+      lot_id: null,
+      batch_id: b.id
+    })
+  }
+
+  for (const a of listApprovals(db, {})) {
+    const type = partyType.get(a.buyer_id) ?? 'NATURAL'
+    rows.push({
+      key: `approval-${a.id}`,
+      date: a.date_sent,
+      doc_no: a.approval_no,
+      invoice_no: null,
+      kind: 'APPROVAL',
+      side: 'BUYER',
+      module: type,
+      party_id: a.buyer_id,
+      party_name: a.buyer_name,
+      party_diamond_type: type,
+      carats_mct: a.balances.approved,
+      amount_paise: a.balances.receivable_paise,
+      paid_paise: a.balances.received_paise,
+      balance_paise: a.balances.outstanding_paise,
+      status: ledgerStatus(a.balances.receivable_paise, a.balances.received_paise),
+      lot_id: a.lot_id,
+      batch_id: null
+    })
+  }
+
+  for (const i of listInspections(db, {})) {
+    rows.push({
+      key: `inspection-${i.id}`,
+      date: i.date_sent,
+      doc_no: i.inspection_no,
+      invoice_no: null,
+      kind: 'INSPECTION',
+      side: 'BUYER',
+      module: 'TRADING',
+      party_id: i.buyer_id,
+      party_name: i.buyer_name,
+      party_diamond_type: partyType.get(i.buyer_id) ?? 'NATURAL',
+      carats_mct: i.balances.approved,
+      amount_paise: i.balances.receivable_paise,
+      paid_paise: i.balances.received_paise,
+      balance_paise: i.balances.outstanding_paise,
+      status: ledgerStatus(i.balances.receivable_paise, i.balances.received_paise),
+      lot_id: null,
+      batch_id: i.batch_id
+    })
+  }
+
+  const filtered = rows.filter(
+    (r) =>
+      (!filters.status || filters.status === 'ALL' || r.status === filters.status) &&
+      (!filters.module || filters.module === 'ALL' || r.module === filters.module) &&
+      (!filters.side || filters.side === 'ALL' || r.side === filters.side) &&
+      (!filters.partyId || r.party_id === filters.partyId) &&
+      inDateRange(r.date, filters.dateFrom, filters.dateTo)
+  )
+
+  filtered.sort(
+    (a, b) =>
+      a.party_name.localeCompare(b.party_name) ||
+      a.party_id - b.party_id ||
+      a.side.localeCompare(b.side) ||
+      a.date.localeCompare(b.date) ||
+      a.doc_no.localeCompare(b.doc_no)
+  )
+
+  const running = new Map<string, number>()
+  const withRunning: PartyLedgerRow[] = filtered.map((r) => {
+    const key = `${r.party_id}-${r.side}`
+    const next = (running.get(key) ?? 0) + r.balance_paise
+    running.set(key, next)
+    return { ...r, running_balance_paise: next }
+  })
+
+  const sum = (pick: (r: PartyLedgerRow) => number): number => withRunning.reduce((s, r) => s + pick(r), 0)
+  return {
+    rows: withRunning,
+    totals: {
+      carats_mct: sum((r) => r.carats_mct),
+      amount_paise: sum((r) => r.amount_paise),
+      paid_paise: sum((r) => r.paid_paise),
+      balance_paise: sum((r) => r.balance_paise),
+      receivable_balance_paise: sum((r) => (r.side === 'BUYER' ? r.balance_paise : 0)),
+      payable_balance_paise: sum((r) => (r.side === 'SUPPLIER' ? r.balance_paise : 0))
     }
   }
 }

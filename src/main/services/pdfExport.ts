@@ -11,10 +11,11 @@ import {
   buildStockReportHtml,
   buildSupplierVoucherHtml,
   buildTransactionsReportHtml,
-  buildSupplierLedgerHtml
+  buildSupplierLedgerHtml,
+  buildPartyLedgerHtml
 } from '../pdf/templates/reports'
-import { getSupplierLedger } from './ledgers'
-import type { SupplierLedgerFilters } from '@shared/schemas'
+import { getPartyLedger, getSupplierLedger } from './ledgers'
+import type { PartyLedgerFilters, SupplierLedgerFilters } from '@shared/schemas'
 import { getSettings } from './settings'
 import { getLotWithBalances, listLots } from './lots'
 import { getBatchWithBalances } from './batches'
@@ -135,4 +136,22 @@ export async function exportSupplierLedger(db: Database.Database, filters: Suppl
   )
   const buffer = await renderHtmlToPdf(buildSupplierLedgerHtml(settings.business_name, ledger, summary))
   return saveAndOpenPdf(buffer, 'supplier-ledger.pdf')
+}
+
+export async function exportPartyLedger(db: Database.Database, filters: PartyLedgerFilters): Promise<SaveResult> {
+  const settings = getSettings(db)
+  const ledger = getPartyLedger(db, filters)
+  const summary = describeFilters(
+    db,
+    [
+      filters.module && filters.module !== 'ALL' && { NATURAL: 'Natural', LAB_GROWN: 'Lab Grown', TRADING: 'Trading' }[filters.module],
+      filters.side && filters.side !== 'ALL' && (filters.side === 'BUYER' ? 'Buyers' : 'Suppliers'),
+      filters.status && filters.status !== 'ALL' && STATUS_TEXT[filters.status],
+      filters.dateFrom && `from ${filters.dateFrom}`,
+      filters.dateTo && `to ${filters.dateTo}`
+    ],
+    filters.partyId
+  )
+  const buffer = await renderHtmlToPdf(buildPartyLedgerHtml(settings.business_name, ledger, summary))
+  return saveAndOpenPdf(buffer, 'party-ledger.pdf')
 }

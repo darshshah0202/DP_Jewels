@@ -3,6 +3,8 @@ import { renderReportShell, escapeHtml } from './shared'
 import type {
   EventRow,
   LedgerStatus,
+  PartyLedger,
+  PartyLedgerRow,
   SupplierLedger,
   InspectionWithBalances,
   MovementRow,
@@ -303,4 +305,45 @@ export function buildSupplierLedgerHtml(businessName: string, ledger: SupplierLe
     </p>
   `
   return renderReportShell({ businessName, reportTitle: 'Supplier Ledger', subtitle: filterSummary, bodyHtml })
+}
+
+// ===== 8. Party Ledger =====
+const PARTY_KIND_LABEL: Record<PartyLedgerRow['kind'], string> = {
+  PURCHASE: 'Purchase',
+  TRADING_SUPPLY: 'Trading supply',
+  APPROVAL: 'Approval',
+  INSPECTION: 'Inspection'
+}
+const MODULE_LABEL: Record<PartyLedgerRow['module'], string> = { NATURAL: 'Natural', LAB_GROWN: 'Lab Grown', TRADING: 'Trading' }
+
+export function buildPartyLedgerHtml(businessName: string, ledger: PartyLedger, filterSummary: string): string {
+  const t = ledger.totals
+  const rows = ledger.rows
+    .map(
+      (r) => `<tr>
+        <td>${formatDate(r.date)}</td>
+        <td>${escapeHtml(r.doc_no)}${r.invoice_no ? `<br/><span style="color:#5b6474">Inv ${escapeHtml(r.invoice_no)}</span>` : ''}</td>
+        <td>${escapeHtml(r.party_name)}</td>
+        <td>${MODULE_LABEL[r.module]} · ${PARTY_KIND_LABEL[r.kind]} (${r.side === 'BUYER' ? 'buyer' : 'supplier'})</td>
+        <td class="num">${formatCarats(r.carats_mct)}</td>
+        <td class="num">${formatINR(r.amount_paise)}</td>
+        <td class="num">${formatINR(r.paid_paise)}</td>
+        <td class="num">${formatINR(r.balance_paise)}</td>
+        <td class="num">${formatINR(r.running_balance_paise)}</td>
+        <td><span class="chip">${LEDGER_STATUS_LABEL[r.status]}</span></td>
+      </tr>`
+    )
+    .join('')
+  const bodyHtml = `
+    <table>
+      <thead><tr><th>Date</th><th>Document</th><th>Party</th><th>Type</th><th>Carats</th><th>Amount</th><th>Paid</th><th>Balance</th><th>Running</th><th>Status</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="10">No records.</td></tr>'}</tbody>
+      <tfoot class="totals"><tr><td colspan="4">Total</td><td class="num">${formatCarats(t.carats_mct)}</td><td class="num">${formatINR(t.amount_paise)}</td><td class="num">${formatINR(t.paid_paise)}</td><td class="num">${formatINR(t.balance_paise)}</td><td colspan="2"></td></tr></tfoot>
+    </table>
+    <p style="font-size: 10px; color: #5b6474; margin-top: 8px;">
+      Owed to you by buyers: <strong>${formatINR(t.receivable_balance_paise)}</strong> · Owed by you to suppliers: <strong>${formatINR(t.payable_balance_paise)}</strong>.
+      Running balance is per party and side, in date order over the rows shown.
+    </p>
+  `
+  return renderReportShell({ businessName, reportTitle: 'Party Ledger', subtitle: filterSummary, bodyHtml })
 }

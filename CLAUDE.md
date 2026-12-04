@@ -19,7 +19,7 @@ Build an **offline, single-user Windows desktop app** for a diamond trader to ma
 2. **Integer storage.** Carats are stored as integer **milli-carats** (`mct`, 1 ct = 1000 mct). Money is stored as integer **paise** (₹1 = 100 paise). Never store floats.
 3. **Fully offline.** No network calls, telemetry, auto-updater, CDN fonts, or remote content.
 4. **Every write** runs in one SQLite transaction, followed by an invariant check. If the check fails, roll back and show a clear message.
-5. **Scope is fixed.** The following are **NOT** being built: Bills / invoicing / GST, Party Ledger, an "All Stock" tab, Analytics/charts, WhatsApp, startup PIN/login, cloud sync, multi-user, or data import from the old app.
+5. **Scope is fixed.** The following are **NOT** being built: Bills / invoicing / GST, an "All Stock" tab, Analytics/charts, WhatsApp, startup PIN/login, cloud sync, multi-user, or data import from the old app.
 
 ---
 
@@ -1060,6 +1060,13 @@ files: ["out/**", "package.json"]
 - Misspelt hard-coded options ("Buget"). There are no hard-coded options at all now.
 - Editable-looking "Supplier Amount" fields. Computed values are always read-only and visibly styled as such.
 
+## 14b. Client additions (Dec 2026)
+
+Requested by the client after the original build, so they are in scope now. See docs/DECISIONS.md.
+- **Supplier Ledger** page: one supplier invoice = one trading batch (optional `invoice_no`); taken vs pending per invoice; totals must tally.
+- **Party Ledger** page: every document with a buyer or supplier, amount / paid / balance, running balance per party, PDF export.
+- Profit is hidden on the Trading page only.
+
 ## 15. Out of scope (do not build unless asked)
 
-Bills/GST invoices, Party Ledger, All Stock tab, Analytics/charts, WhatsApp, startup PIN, cloud/sync, multi-user, DB encryption, auto-update, importing data from the old app, macOS/Linux builds.
+Bills/GST invoices, All Stock tab, Analytics/charts, WhatsApp, startup PIN, cloud/sync, multi-user, DB encryption, auto-update, importing data from the old app, macOS/Linux builds.

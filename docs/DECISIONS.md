@@ -219,3 +219,17 @@ Owner's answers on 2026-11-24 decided the open points below.
   - **Nothing due**: nothing taken yet. This status appears only under "All".
 - **Not included.** Owned Add Stock purchases are not in the Supplier Ledger (agreed). They are treated as paid up front.
 - **Refresh.** Ledger queries refresh after any successful save, through a global mutation hook in `main.tsx`.
+
+### Task 4: Party Ledger
+- **Scope.** CLAUDE.md listed Party Ledger as out of scope. The client asked for it, so §0 and §15 were updated and §14b added.
+- **No new tables.** It is read-only and built from existing records. One row per document:
+  - **Purchase**: an Add Stock lot. Supplier side. Always **Paid**, since owned purchases are paid up front (agreed). Lots created by a Keep are part of their batch, so they aren't separate rows.
+  - **Trading supply**: a trading batch. Supplier side. Carats and amount = sold + kept (what is owed). Paid comes from the supplier payment.
+  - **Approval**: owned stock. Buyer side. Approved carats, receivable, buyer payments received.
+  - **Inspection**: trading. Buyer side. Same as Approval.
+- **Balances.**
+  - Balance = amount − paid.
+  - The running balance is per party *and side*, so a party that is both buyer and supplier doesn't net the two. It runs in date order over the rows currently shown. Parties are per diamond type, as everywhere else.
+- **Status.** Same rules as the Supplier Ledger. "Partly paid" does occur here: a buyer is paid in full, then approves more carats.
+- **Filters.** Status, type (Natural / Lab Grown / Trading), side (buyers / suppliers), party (searchable, across both types) and date range. Totals follow the filter.
+- **Row click.** Opens the existing drawer: the lot drawer for purchases and approvals, the batch drawer for batches and inspections.

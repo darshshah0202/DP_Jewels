@@ -5,6 +5,7 @@ import {
   ArrowLeftRight,
   List,
   BookOpen,
+  BookUser,
   Users,
   Settings,
   ChevronsLeft,
@@ -23,6 +24,7 @@ const ICONS: Record<PageId, LucideIcon> = {
   trading: ArrowLeftRight,
   transactions: List,
   supplier_ledger: BookOpen,
+  party_ledger: BookUser,
   parties: Users,
   settings: Settings
 }

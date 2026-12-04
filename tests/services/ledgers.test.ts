@@ -8,8 +8,8 @@ import { createRejectionAction } from '../../src/main/services/rejectionActions'
 import { createLot } from '../../src/main/services/lots'
 import { createApproval, createApprovalResult } from '../../src/main/services/approvals'
 import { createBuyerPayment, createSupplierPayment } from '../../src/main/services/payments'
-import { getSupplierLedger, ledgerStatus } from '../../src/main/services/ledgers'
-import { buildSupplierLedgerHtml } from '../../src/main/pdf/templates/reports'
+import { getPartyLedger, getSupplierLedger, ledgerStatus } from '../../src/main/services/ledgers'
+import { buildPartyLedgerHtml, buildSupplierLedgerHtml } from '../../src/main/pdf/templates/reports'
 
 let db: Database.Database
 let cleanup: () => void
@@ -141,5 +141,63 @@ describe('Supplier Ledger', () => {
     expect(inv1.stock_diff_mct).toBe(2000)
     const html = buildSupplierLedgerHtml('DP Jewels', getSupplierLedger(db, {}), 'All')
     expect(html).toContain('difference 2.000 ct')
+  })
+})
+
+describe('Party Ledger', () => {
+  it('lists every document with amount / paid / balance and totals the filtered rows', () => {
+    seed()
+    const ledger = getPartyLedger(db, {})
+
+    const kinds = ledger.rows.map((r) => [r.party_name, r.kind, r.status]).sort()
+    expect(kinds).toEqual(
+      [
+        ['HK', 'TRADING_SUPPLY', 'PAID'],
+        ['HK', 'TRADING_SUPPLY', 'UNPAID'],
+        ['OWNBUYER', 'APPROVAL', 'UNPAID'],
+        ['RAMESH', 'PURCHASE', 'PAID'],
+        ['SHAH', 'INSPECTION', 'PARTLY_PAID']
+      ].sort()
+    )
+    // Kept lots are part of their batch, not separate purchases.
+    expect(ledger.rows.filter((r) => r.kind === 'PURCHASE')).toHaveLength(1)
+
+    const shah = ledger.rows.find((r) => r.party_name === 'SHAH')!
+    expect(shah).toMatchObject({ carats_mct: 4000, amount_paise: 1040000, paid_paise: 520000, balance_paise: 520000 })
+
+    expect(ledger.totals).toEqual({
+      carats_mct: 5000 + 7000 + 5000 + 3000 + 4000,
+      amount_paise: 5000000 + 1400000 + 500000 + 3750000 + 1040000,
+      paid_paise: 5000000 + 0 + 500000 + 0 + 520000,
+      balance_paise: 1400000 + 3750000 + 520000,
+      receivable_balance_paise: 3750000 + 520000,
+      payable_balance_paise: 1400000
+    })
+  })
+
+  it('keeps a running balance per party in date order', () => {
+    seed()
+    const hkRows = getPartyLedger(db, {}).rows.filter((r) => r.party_name === 'HK')
+    expect(hkRows.map((r) => r.date)).toEqual(['2026-11-01', '2026-11-10'])
+    expect(hkRows.map((r) => r.running_balance_paise)).toEqual([1400000, 1400000])
+  })
+
+  it('filters by status, type, side and party, and the totals follow the filter', () => {
+    const { shah } = seed()
+    expect(getPartyLedger(db, { module: 'TRADING' }).rows.every((r) => r.module === 'TRADING')).toBe(true)
+    expect(getPartyLedger(db, { module: 'NATURAL' }).rows.map((r) => r.kind).sort()).toEqual(['APPROVAL', 'PURCHASE'])
+    expect(getPartyLedger(db, { side: 'BUYER' }).totals.balance_paise).toBe(3750000 + 520000)
+    expect(getPartyLedger(db, { status: 'PARTLY_PAID' }).rows.map((r) => r.party_name)).toEqual(['SHAH'])
+    const forShah = getPartyLedger(db, { partyId: shah.id })
+    expect(forShah.rows).toHaveLength(1)
+    expect(forShah.totals.amount_paise).toBe(1040000)
+    expect(getPartyLedger(db, { dateFrom: '2026-11-05' }).rows.map((r) => r.party_name)).toEqual(['HK'])
+  })
+
+  it('renders the PDF with totals', () => {
+    seed()
+    const html = buildPartyLedgerHtml('DP Jewels', getPartyLedger(db, {}), 'All')
+    expect(html).toContain('Party Ledger')
+    expect(html).toContain('₹56,700.00') // total balance: 14,000 + 37,500 + 5,200
   })
 })

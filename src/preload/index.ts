@@ -24,6 +24,7 @@ import type {
   PayableBatch,
   PendingRejectedInspection,
   SupplierLedger,
+  PartyLedger,
   RejectionAction,
   RejectionActionCreated,
   Settings,
@@ -71,6 +72,7 @@ import type {
   RejectionActionVoidInput,
   RejectionActionListInput,
   SupplierLedgerFilters,
+  PartyLedgerFilters,
   BackupRestoreInput,
   DataResetInput,
   DataMoveInput,
@@ -281,11 +283,14 @@ const api = {
     movementsReport: (payload?: MovementsListInput): Promise<ApiResult<{ savedPath: string | null; outsideDrive: boolean }>> =>
       ipcRenderer.invoke('pdf:movementsReport', payload),
     supplierLedger: (payload: SupplierLedgerFilters): Promise<ApiResult<{ savedPath: string | null; outsideDrive: boolean }>> =>
-      ipcRenderer.invoke('pdf:supplierLedger', payload)
+      ipcRenderer.invoke('pdf:supplierLedger', payload),
+    partyLedger: (payload: PartyLedgerFilters): Promise<ApiResult<{ savedPath: string | null; outsideDrive: boolean }>> =>
+      ipcRenderer.invoke('pdf:partyLedger', payload)
   },
   ledgers: {
     supplier: (payload: SupplierLedgerFilters): Promise<ApiResult<SupplierLedger>> =>
-      ipcRenderer.invoke('ledgers:supplier', payload)
+      ipcRenderer.invoke('ledgers:supplier', payload),
+    party: (payload: PartyLedgerFilters): Promise<ApiResult<PartyLedger>> => ipcRenderer.invoke('ledgers:party', payload)
   },
   system: {
     onStorageLost: (callback: () => void): (() => void) => {

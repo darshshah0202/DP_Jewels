@@ -591,4 +591,42 @@ export interface SupplierLedger {
   }
 }
 
+export type PartyLedgerKind = 'PURCHASE' | 'TRADING_SUPPLY' | 'APPROVAL' | 'INSPECTION'
 export type LedgerModule = 'NATURAL' | 'LAB_GROWN' | 'TRADING'
+
+export interface PartyLedgerRow {
+  key: string
+  date: string
+  doc_no: string
+  invoice_no: string | null
+  kind: PartyLedgerKind
+  side: 'BUYER' | 'SUPPLIER'
+  module: LedgerModule
+  party_id: number
+  party_name: string
+  party_diamond_type: DiamondType
+  carats_mct: number
+  amount_paise: number
+  paid_paise: number
+  balance_paise: number
+  /** Running balance for this party and side, in date order over the rows shown. */
+  running_balance_paise: number
+  status: LedgerStatus
+  /** Which existing drawer opens for this row. */
+  lot_id: number | null
+  batch_id: number | null
+}
+
+export interface PartyLedger {
+  rows: PartyLedgerRow[]
+  totals: {
+    carats_mct: number
+    amount_paise: number
+    paid_paise: number
+    balance_paise: number
+    /** Balance on buyer rows: owed to you. */
+    receivable_balance_paise: number
+    /** Balance on supplier rows: owed by you. */
+    payable_balance_paise: number
+  }
+}
