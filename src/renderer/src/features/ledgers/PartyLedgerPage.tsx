@@ -10,6 +10,7 @@ import { Button } from '../../components/ui/button'
 import { StatusChip } from '../../components/StatusChip'
 import { BatchDrawer } from '../trading/BatchDrawer'
 import { LotDrawer } from '../owned/LotDrawer'
+import type { InvoiceTarget } from './InvoiceActions'
 import { unwrap } from '../../lib/api'
 import { handlePdfExport } from '../../lib/exportPdf'
 import { formatCarats, formatDate, formatINR } from '@shared/format'
@@ -26,30 +27,25 @@ import {
 type InvoiceFilter = 'ALL' | 'IN_INVOICE' | 'NOT_IN_INVOICE'
 
 const KIND_LABEL: Record<PartyLedgerRow['kind'], string> = {
-  PURCHASE: 'Purchase',
-  TRADING_SUPPLY: 'Trading supply',
   APPROVAL: 'Approval',
   INSPECTION: 'Inspection'
 }
 
 /**
- * Party Ledger: every document with a buyer or supplier — amount, paid, balance and a
- * running balance per party (and side, for parties that are both buyer and supplier).
+ * Party Ledger: every approval and inspection with a buyer — amount, paid, balance and a
+ * running balance per buyer. Suppliers are in the Supplier Ledger.
  */
 export function PartyLedgerPage(): React.JSX.Element {
   const [invoice, setInvoice] = useState<InvoiceFilter>('ALL')
   const [module, setModule] = useState<'ALL' | LedgerModule>('ALL')
-  const [side, setSide] = useState<'ALL' | 'BUYER' | 'SUPPLIER'>('ALL')
   const [partyId, setPartyId] = useState<number | null>(null)
   const [dateFrom, setDateFrom] = useState<string | null>(null)
   const [dateTo, setDateTo] = useState<string | null>(null)
-  const [openLotId, setOpenLotId] = useState<number | null>(null)
-  const [openBatchId, setOpenBatchId] = useState<number | null>(null)
+  const [openRow, setOpenRow] = useState<PartyLedgerRow | null>(null)
 
   const filters: PartyLedgerFilters = {
     invoice,
     module,
-    side,
     partyId: partyId ?? undefined,
     dateFrom: dateFrom ?? undefined,
     dateTo: dateTo ?? undefined
@@ -60,6 +56,17 @@ export function PartyLedgerPage(): React.JSX.Element {
   })
   const rows = ledgerQuery.data?.rows ?? []
   const t = ledgerQuery.data?.totals
+
+  // The target is the clicked document (APR / INS), not the lot or batch whose drawer opens.
+  const invoiceTarget: InvoiceTarget | undefined = openRow
+    ? {
+        kind: openRow.kind,
+        id: (openRow.approval_id ?? openRow.inspection_id)!,
+        docNo: openRow.doc_no,
+        invoiceNo: openRow.invoice_no,
+        voided: false
+      }
+    : undefined
 
   const columns: ColumnDef<PartyLedgerRow, unknown>[] = [
     { id: 'date', header: 'Date', cell: (c) => formatDate(c.row.original.date) },
@@ -81,7 +88,7 @@ export function PartyLedgerPage(): React.JSX.Element {
         <span className="inline-flex items-center gap-2">
           <ModuleChip module={c.row.original.module} />
           <span className="text-xs text-text-muted">
-            {KIND_LABEL[c.row.original.kind]} · {c.row.original.side === 'BUYER' ? 'buyer' : 'supplier'}
+            {KIND_LABEL[c.row.original.kind]} · buyer
           </span>
         </span>
       )
@@ -103,7 +110,7 @@ export function PartyLedgerPage(): React.JSX.Element {
     <div className="flex flex-1 flex-col">
       <PageHeader
         title="Party Ledger"
-        subtitle="Every purchase, supply, approval and inspection with your buyers and suppliers."
+        subtitle="Every approval and inspection with your buyers."
         actions={
           <Button variant="secondary" onClick={() => handlePdfExport(window.api.pdf.partyLedger(filters))}>
             <FileDown size={15} /> Export PDF
@@ -112,7 +119,7 @@ export function PartyLedgerPage(): React.JSX.Element {
       />
 
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <PartyFilter value={partyId} onChange={setPartyId} placeholder="All parties" />
+        <PartyFilter value={partyId} onChange={setPartyId} role="BUYER" placeholder="All buyers" />
         <Segmented<'ALL' | LedgerModule>
           value={module}
           onChange={setModule}
@@ -121,15 +128,6 @@ export function PartyLedgerPage(): React.JSX.Element {
             { value: 'NATURAL', label: 'Natural' },
             { value: 'LAB_GROWN', label: 'Lab Grown' },
             { value: 'TRADING', label: 'Trading' }
-          ]}
-        />
-        <Segmented<'ALL' | 'BUYER' | 'SUPPLIER'>
-          value={side}
-          onChange={setSide}
-          options={[
-            { value: 'ALL', label: 'Buyers & suppliers' },
-            { value: 'BUYER', label: 'Buyers' },
-            { value: 'SUPPLIER', label: 'Suppliers' }
           ]}
         />
       </div>
@@ -156,15 +154,15 @@ export function PartyLedgerPage(): React.JSX.Element {
       {t && (
         <div className="mb-4 grid grid-cols-3 gap-4">
           <KpiCard label="Owed to You" value={formatINR(t.receivable_balance_paise).replace('₹', '')} unit="₹" subtitle="buyer balances" icon={BookUser} tone="accent" />
-          <KpiCard label="Owed by You" value={formatINR(t.payable_balance_paise).replace('₹', '')} unit="₹" subtitle="supplier balances" tone="warning" />
-          <KpiCard label="Records" value={String(rows.length)} subtitle={`${formatINR(t.paid_paise)} paid of ${formatINR(t.amount_paise)}`} tone="success" />
+          <KpiCard label="Received" value={formatINR(t.paid_paise).replace('₹', '')} unit="₹" subtitle={`of ${formatINR(t.amount_paise)}`} tone="success" />
+          <KpiCard label="Records" value={String(rows.length)} subtitle="approvals and inspections" />
         </div>
       )}
 
       <DataTable
         columns={columns}
         data={rows}
-        onRowClick={(r) => (r.lot_id !== null ? setOpenLotId(r.lot_id) : setOpenBatchId(r.batch_id))}
+        onRowClick={setOpenRow}
         emptyState={<EmptyState icon={<BookUser size={22} />} title="No records match these filters" />}
         footer={
           t && rows.length > 0 ? (
@@ -182,8 +180,8 @@ export function PartyLedgerPage(): React.JSX.Element {
         }
       />
 
-      <LotDrawer lotId={openLotId} onOpenChange={(open) => !open && setOpenLotId(null)} />
-      <BatchDrawer batchId={openBatchId} onOpenChange={(open) => !open && setOpenBatchId(null)} />
+      <LotDrawer lotId={openRow?.lot_id ?? null} onOpenChange={(open) => !open && setOpenRow(null)} invoiceTarget={invoiceTarget} />
+      <BatchDrawer batchId={openRow?.batch_id ?? null} onOpenChange={(open) => !open && setOpenRow(null)} invoiceTarget={invoiceTarget} />
     </div>
   )
 }

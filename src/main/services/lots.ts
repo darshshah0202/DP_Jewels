@@ -224,7 +224,7 @@ export function updateLot(db: Database.Database, input: LotUpdateInput): StockLo
       set('purchase_amount_paise', purchaseAmount)
     }
     if (input.purchase_date !== undefined) set('purchase_date', input.purchase_date)
-    if (input.invoice_no !== undefined) set('invoice_no', input.invoice_no)
+    if (input.invoice_no !== undefined) set('invoice_no', input.invoice_no || null)
     const notes = resolveRemark(db, input.notes, input.save_remark_to_list)
     if (notes !== undefined) set('notes', notes)
     set('updated_at', nowIso())

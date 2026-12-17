@@ -160,6 +160,8 @@ export const approvalUpdateSchema = z.object({
   date_sent: isoDate.optional(),
   carats_sent_mct: mct.optional(),
   asking_rate_paise: paiseNonNegative.optional(),
+  /** Reference only. An empty string removes it. */
+  invoice_no: z.string().trim().max(100).optional(),
   notes,
   editReason: z.string().trim().max(500).optional()
 })
@@ -261,6 +263,8 @@ export const inspectionUpdateSchema = z.object({
   date_sent: isoDate.optional(),
   carats_sent_mct: mct.optional(),
   asking_rate_paise: paiseNonNegative.optional(),
+  /** Reference only. An empty string removes it. */
+  invoice_no: z.string().trim().max(100).optional(),
   notes,
   editReason: z.string().trim().max(500).optional()
 })
@@ -432,7 +436,6 @@ export const partyLedgerFiltersSchema = z.object({
   /** IN_INVOICE = the document carries an invoice number; NOT_IN_INVOICE = it doesn't. */
   invoice: z.enum(['ALL', 'IN_INVOICE', 'NOT_IN_INVOICE']).optional(),
   module: z.enum(['ALL', 'NATURAL', 'LAB_GROWN', 'TRADING']).optional(),
-  side: z.enum(['ALL', 'BUYER', 'SUPPLIER']).optional(),
   partyId: z.number().int().optional(),
   dateFrom: isoDate.optional(),
   dateTo: isoDate.optional()

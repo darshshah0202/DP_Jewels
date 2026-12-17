@@ -109,6 +109,7 @@ export interface Approval {
   date_sent: string
   carats_sent_mct: number
   asking_rate_paise: number | null
+  invoice_no: string | null
   notes: string | null
   created_at: string
   updated_at: string
@@ -214,6 +215,7 @@ export interface Inspection {
   date_sent: string
   carats_sent_mct: number
   asking_rate_paise: number | null
+  invoice_no: string | null
   notes: string | null
   created_at: string
   updated_at: string
@@ -572,8 +574,25 @@ export interface SupplierLedgerInvoice {
   stock_diff_mct: number
 }
 
+/** A Natural / Lab Grown purchase (Add Stock). Paid for up front, so always Paid. */
+export interface SupplierLedgerPurchase {
+  lot_id: number
+  lot_no: string
+  invoice_no: string | null
+  supplier_id: number
+  supplier_name: string
+  diamond_type: DiamondType
+  date: string
+  shape: string
+  size: string
+  carats_mct: number
+  amount_paise: number
+}
+
 export interface SupplierLedger {
   invoices: SupplierLedgerInvoice[]
+  purchases: SupplierLedgerPurchase[]
+  purchase_totals: { carats_mct: number; amount_paise: number }
   totals: {
     total_mct: number
     taken_mct: number
@@ -591,7 +610,7 @@ export interface SupplierLedger {
   }
 }
 
-export type PartyLedgerKind = 'PURCHASE' | 'TRADING_SUPPLY' | 'APPROVAL' | 'INSPECTION'
+export type PartyLedgerKind = 'APPROVAL' | 'INSPECTION'
 export type LedgerModule = 'NATURAL' | 'LAB_GROWN' | 'TRADING'
 
 export interface PartyLedgerRow {
@@ -600,7 +619,7 @@ export interface PartyLedgerRow {
   doc_no: string
   invoice_no: string | null
   kind: PartyLedgerKind
-  side: 'BUYER' | 'SUPPLIER'
+  side: 'BUYER'
   module: LedgerModule
   party_id: number
   party_name: string
@@ -609,12 +628,15 @@ export interface PartyLedgerRow {
   amount_paise: number
   paid_paise: number
   balance_paise: number
-  /** Running balance for this party and side, in date order over the rows shown. */
+  /** Running balance for this party, in date order over the rows shown. */
   running_balance_paise: number
   status: LedgerStatus
   /** Which existing drawer opens for this row. */
   lot_id: number | null
   batch_id: number | null
+  /** The row's own document (exactly one is set). */
+  approval_id: number | null
+  inspection_id: number | null
 }
 
 export interface PartyLedger {
@@ -624,9 +646,7 @@ export interface PartyLedger {
     amount_paise: number
     paid_paise: number
     balance_paise: number
-    /** Balance on buyer rows: owed to you. */
+    /** Owed to you by buyers. */
     receivable_balance_paise: number
-    /** Balance on supplier rows: owed by you. */
-    payable_balance_paise: number
   }
 }

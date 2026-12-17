@@ -8,10 +8,11 @@ import { DataTable } from '../../components/DataTable'
 import { EmptyState } from '../../components/EmptyState'
 import { Button } from '../../components/ui/button'
 import { BatchDrawer } from '../trading/BatchDrawer'
+import { LotDrawer } from '../owned/LotDrawer'
 import { unwrap } from '../../lib/api'
 import { handlePdfExport } from '../../lib/exportPdf'
 import { formatCarats, formatDate, formatINR } from '@shared/format'
-import type { SupplierLedgerInvoice } from '@shared/types'
+import type { SupplierLedgerInvoice, SupplierLedgerPurchase } from '@shared/types'
 import type { SupplierLedgerFilters } from '@shared/schemas'
 import {
   DateRangeFilter,
@@ -31,14 +32,16 @@ const rupees = (paise: number): string => formatINR(paise).replace('₹', '')
  * Supplier Ledger. One invoice = one trading batch (the supplier invoices the whole lot at
  * once). Goods are "taken" over time — sold to a buyer or kept into own stock; the rest is
  * pending or returned. invoiced = taken + pending + returned, and kept carats must match the
- * Natural / Lab Grown lots the Keeps created.
+ * Natural / Lab Grown lots the Keeps created. Natural / Lab Grown purchases (Add Stock, paid
+ * up front) are listed in their own table and don't count towards the invoice totals.
  */
 export function SupplierLedgerPage(): React.JSX.Element {
   const [supplierId, setSupplierId] = useState<number | null>(null)
   const [dateFrom, setDateFrom] = useState<string | null>(null)
   const [dateTo, setDateTo] = useState<string | null>(null)
   const [status, setStatus] = useState<StatusFilter>('ALL')
-  const [openBatchId, setOpenBatchId] = useState<number | null>(null)
+  const [openInvoice, setOpenInvoice] = useState<SupplierLedgerInvoice | null>(null)
+  const [openPurchase, setOpenPurchase] = useState<SupplierLedgerPurchase | null>(null)
 
   const filters: SupplierLedgerFilters = {
     supplierId: supplierId ?? undefined,
@@ -52,6 +55,8 @@ export function SupplierLedgerPage(): React.JSX.Element {
   })
   const invoices = ledgerQuery.data?.invoices ?? []
   const t = ledgerQuery.data?.totals
+  const purchases = ledgerQuery.data?.purchases ?? []
+  const purchaseTotals = ledgerQuery.data?.purchase_totals
 
   const problems = invoices.flatMap((i) => {
     const ref = i.invoice_no ?? i.batch_no
@@ -113,6 +118,18 @@ export function SupplierLedgerPage(): React.JSX.Element {
     }
   ]
 
+  const purchaseColumns: ColumnDef<SupplierLedgerPurchase, unknown>[] = [
+    { id: 'date', header: 'Date', cell: (c) => formatDate(c.row.original.date) },
+    { id: 'invoice', header: 'Invoice No', cell: (c) => <span className="font-medium">{c.row.original.invoice_no || '—'}</span> },
+    { id: 'lot', header: 'Lot No', cell: (c) => c.row.original.lot_no },
+    { id: 'supplier', header: 'Supplier', cell: (c) => c.row.original.supplier_name },
+    { id: 'type', header: 'Type', cell: (c) => <ModuleChip module={c.row.original.diamond_type} /> },
+    { id: 'goods', header: 'Goods', cell: (c) => `${c.row.original.shape} · ${c.row.original.size}` },
+    { id: 'carats', header: 'Carats', cell: (c) => formatCarats(c.row.original.carats_mct) },
+    { id: 'amount', header: 'Amount', cell: (c) => formatINR(c.row.original.amount_paise) },
+    { id: 'status', header: 'Status', cell: () => <LedgerStatusChip status="PAID" /> }
+  ]
+
   return (
     <div className="flex flex-1 flex-col">
       <PageHeader
@@ -171,7 +188,7 @@ export function SupplierLedgerPage(): React.JSX.Element {
       <DataTable
         columns={invoiceColumns}
         data={invoices}
-        onRowClick={(i) => setOpenBatchId(i.batch_id)}
+        onRowClick={setOpenInvoice}
         emptyState={<EmptyState icon={<BookOpen size={22} />} title="No supplier invoices" description="Trading batches received from suppliers appear here." />}
         footer={
           t && invoices.length > 0 ? (
@@ -194,7 +211,7 @@ export function SupplierLedgerPage(): React.JSX.Element {
       <DataTable
         columns={pendingColumns}
         data={invoices}
-        onRowClick={(i) => setOpenBatchId(i.batch_id)}
+        onRowClick={setOpenInvoice}
         emptyState={<EmptyState icon={<BookOpen size={22} />} title="Nothing pending" />}
         footer={
           t && invoices.length > 0 ? (
@@ -212,7 +229,44 @@ export function SupplierLedgerPage(): React.JSX.Element {
         }
       />
 
-      <BatchDrawer batchId={openBatchId} onOpenChange={(open) => !open && setOpenBatchId(null)} />
+      <h3 className="mb-2 mt-6 text-base font-semibold">Stock purchases (Natural / Lab Grown)</h3>
+      <DataTable
+        columns={purchaseColumns}
+        data={purchases}
+        onRowClick={setOpenPurchase}
+        emptyState={<EmptyState icon={<BookOpen size={22} />} title="No stock purchases" description="Stock bought with Add Stock appears here." />}
+        footer={
+          purchaseTotals && purchases.length > 0 ? (
+            <TotalsFooter
+              columnIds={purchaseColumns.map((c) => c.id!)}
+              values={{
+                date: 'Total',
+                carats: formatCarats(purchaseTotals.carats_mct),
+                amount: formatINR(purchaseTotals.amount_paise)
+              }}
+            />
+          ) : undefined
+        }
+      />
+
+      <BatchDrawer
+        batchId={openInvoice?.batch_id ?? null}
+        onOpenChange={(open) => !open && setOpenInvoice(null)}
+        invoiceTarget={
+          openInvoice
+            ? { kind: 'BATCH', id: openInvoice.batch_id, docNo: openInvoice.batch_no, invoiceNo: openInvoice.invoice_no, voided: false }
+            : undefined
+        }
+      />
+      <LotDrawer
+        lotId={openPurchase?.lot_id ?? null}
+        onOpenChange={(open) => !open && setOpenPurchase(null)}
+        invoiceTarget={
+          openPurchase
+            ? { kind: 'LOT', id: openPurchase.lot_id, docNo: openPurchase.lot_no, invoiceNo: openPurchase.invoice_no, voided: false }
+            : undefined
+        }
+      />
     </div>
   )
 }

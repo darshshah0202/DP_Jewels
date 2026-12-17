@@ -80,17 +80,24 @@ export function OwnedStockPage({ diamondType }: { diamondType: DiamondType }): R
     let available = 0
     let onApproval = 0
     let sold = 0
-    let outstanding = 0
-    let profit = 0
+    let sent = 0
+    let selection = 0
+    let rejection = 0
     for (const lot of lots) {
       available += lot.balances.available
       onApproval += lot.balances.in_approval
       sold += lot.balances.sold
-      profit += lot.balances.profit_paise
+      // Selection / Rejection never count voided lots, even with "Show voided" ticked.
+      if (lot.voided_at) continue
+      sent += lot.balances.sent
+      selection += lot.balances.approved
+      rejection += lot.balances.returned
     }
-    for (const approval of approvals) outstanding += approval.balances.outstanding_paise
-    return { available, onApproval, sold, outstanding, profit, lotCount: lots.length }
-  }, [lots, approvals])
+    return { available, onApproval, sold, sent, selection, rejection, lotCount: lots.length }
+  }, [lots])
+
+  const shareOfSent = (mct: number): string =>
+    kpis.sent > 0 ? `${Math.round((mct * 1000) / kpis.sent) / 10}% of ${formatCarats(kpis.sent)} sent` : '—'
 
   const lotColumns: ColumnDef<StockLotWithBalances, unknown>[] = [
     { accessorKey: 'lot_no', header: 'Lot No', cell: (c) => <span className="font-medium">{c.row.original.lot_no}</span> },
@@ -152,8 +159,8 @@ export function OwnedStockPage({ diamondType }: { diamondType: DiamondType }): R
         <KpiCard label="Available" value={formatCarats(kpis.available).replace(' ct', '')} unit="ct" subtitle={`across ${kpis.lotCount} lots`} icon={Icon} tone={diamondType === 'NATURAL' ? 'natural' : 'lab'} />
         <KpiCard label="On Approval" value={formatCarats(kpis.onApproval).replace(' ct', '')} unit="ct" tone="warning" />
         <KpiCard label="Sold" value={formatCarats(kpis.sold).replace(' ct', '')} unit="ct" tone="success" />
-        <KpiCard label="Buyer Outstanding" value={formatINR(kpis.outstanding).replace('₹', '')} unit="₹" tone="accent" />
-        <KpiCard label="Profit" value={formatINR(kpis.profit).replace('₹', '')} unit="₹" tone="success" />
+        <KpiCard label="Total Selection" value={formatCarats(kpis.selection).replace(' ct', '')} unit="ct" subtitle={shareOfSent(kpis.selection)} tone="success" />
+        <KpiCard label="Total Rejection" value={formatCarats(kpis.rejection).replace(' ct', '')} unit="ct" subtitle={shareOfSent(kpis.rejection)} tone="warning" />
       </div>
 
       <Tabs value={tab} onValueChange={setTab}>

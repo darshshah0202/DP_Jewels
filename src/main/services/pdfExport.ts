@@ -158,7 +158,6 @@ export async function exportPartyLedger(db: Database.Database, filters: PartyLed
     db,
     [
       filters.module && filters.module !== 'ALL' && { NATURAL: 'Natural', LAB_GROWN: 'Lab Grown', TRADING: 'Trading' }[filters.module],
-      filters.side && filters.side !== 'ALL' && (filters.side === 'BUYER' ? 'Buyers' : 'Suppliers'),
       filters.status && filters.status !== 'ALL' && STATUS_TEXT[filters.status],
       filters.invoice && filters.invoice !== 'ALL' && (filters.invoice === 'IN_INVOICE' ? 'In invoice' : 'Not in invoice'),
       filters.dateFrom && `from ${filters.dateFrom}`,

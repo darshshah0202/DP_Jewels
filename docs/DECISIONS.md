@@ -238,3 +238,24 @@ Owner's answers on 2026-11-24 decided the open points below.
 - **Download Invoice (batch drawer).** A blue full-width button under the action row, shown when the batch is Ready for supplier payment or Paid. It saves a "Supplier Invoice" PDF: supplier, supplier invoice no, batch, stone, then sold + kept carats × supplier rate = supplier payable (returned carats listed as not charged), and Paid/Unpaid. This is a statement of what is owed to the supplier, not a GST bill; GST invoicing stays out of scope.
 - **Party Ledger filter.** The Paid / Partly paid / Unpaid filter was replaced by **All / In invoice / Not in invoice**: whether the document carries an invoice number (Add Stock invoice no, or the trading batch's supplier invoice no). Approvals and inspections never have one, so they are always "Not in invoice". The Status column (table and PDF) now shows the same thing: **In invoice** / **Not in invoice** instead of Paid / Unpaid; the Paid and Balance columns still show the money position. The Supplier Ledger keeps its paid/unpaid filter.
 - **Record Inspection Result.** Typing Approved Carats fills Rejected Carats with remaining − approved. Once the user types in Rejected themselves, auto-fill stops (so a partial result that leaves carats in inspection is still possible); clearing Rejected turns it back on.
+
+### Task 6: Invoice numbers on ledger documents, buyer-only Party Ledger (Dec 2026)
+- **Scope.** CLAUDE.md lists Bills / invoicing / GST as out of scope. The owner approved adding and removing an invoice **number** on ledger documents. It is a reference field only: no billing, no GST, no new invoice PDFs. This replaces the Task 4 and Task 5 rules above where they differ.
+- **Migration 006** adds a nullable `invoice_no` to `approvals` and `inspections`. Existing rows stay empty ("Not in invoice").
+- **Add / Edit / Remove Invoice** (`InvoiceActions`) appears in the lot and batch drawers only when they are opened from a ledger.
+  - It acts on the document that was clicked: an INS- row opens its batch's drawer, but the number is saved on the inspection.
+  - In that mode the batch drawer has no Download Invoice button and no "Set invoice no" menu item. The Trading page drawer is unchanged.
+  - Allowed on paid and settled documents, refused on voided ones. Removing saves NULL. Every change is in the audit log.
+  - Reusing a number on another active document of the same party (case-insensitive) shows a warning but still saves. Lots created by a Keep are not checked, because they belong to their batch's invoice.
+- **Party Ledger is buyers only** (approvals and inspections). The side filter and "Owed by You" are gone; the running balance is per buyer.
+- **Supplier Ledger** gained "Stock purchases (Natural / Lab Grown)": Add Stock lots, always Paid, without lots created by a Keep. They have their own totals and don't change the invoice cards or the tally. Because they are always Paid, they are hidden when the status filter is Partly paid or Unpaid.
+- **Natural / Lab Grown pages** show Total Selection (approved ct) and Total Rejection (returned ct) instead of Buyer Outstanding and Profit. Percentages are of carats sent, to one decimal, so they don't reach 100% while carats are still with a buyer. Voided lots are left out of these two cards. Lot profit still shows in the lot drawer and PDFs.
+
+### Task 7: Record Result auto-fill on Natural / Lab Grown (Dec 2026)
+- Typing Approved Carats fills Returned / Rejected with remaining − approved, as on Trading. Typing in Returned stops it; clearing Returned turns it back on.
+- Picking a different approval keeps the typed Approved value and recalculates Returned from the new remaining, unless Returned was typed by hand. (The Trading form clears both fields instead; it is unchanged.)
+
+### Task 8: Selection / Rejection on the Trading page (Dec 2026)
+- The Trading page shows Total Selection (approved ct) and Total Rejection (rejected ct) instead of Buyer Outstanding, with the same % of carats sent as on the Natural / Lab Grown pages. Voided batches are left out of these two cards.
+- Total Rejection is everything buyers rejected, whether it was later kept, returned to the supplier, or is still awaiting a decision.
+- Buyer Outstanding for Trading is still calculated, and still shows on the Dashboard and in the Party Ledger (as Owed to You / Balance).

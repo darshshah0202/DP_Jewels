@@ -85,21 +85,30 @@ export function TradingPage(): React.JSX.Element {
     let kept = 0
     let supplierPayable = 0
     let unpaidCount = 0
-    let buyerOutstanding = 0
+    let sent = 0
+    let selection = 0
+    let rejection = 0
     for (const b of batches) {
       inHand += b.balances.in_hand
       inInspection += b.balances.in_inspection
       sold += b.balances.sold
       returned += b.balances.returned_to_supplier
       kept += b.balances.kept
-      buyerOutstanding += b.balances.buyer_outstanding_paise
       if (!b.balances.is_paid && b.balances.payable_mct > 0) {
         supplierPayable += b.balances.supplier_payable_paise
         unpaidCount += 1
       }
+      // Selection / Rejection never count voided batches, even with "Show voided" ticked.
+      if (b.voided_at) continue
+      sent += b.balances.sent
+      selection += b.balances.approved
+      rejection += b.balances.rejected
     }
-    return { inHand, inInspection, sold, returned, kept, supplierPayable, unpaidCount, buyerOutstanding }
+    return { inHand, inInspection, sold, returned, kept, supplierPayable, unpaidCount, sent, selection, rejection }
   }, [batches])
+
+  const shareOfSent = (mct: number): string =>
+    kpis.sent > 0 ? `${Math.round((mct * 1000) / kpis.sent) / 10}% of ${formatCarats(kpis.sent)} sent` : '—'
 
   const columns: ColumnDef<TradingBatchWithBalances, unknown>[] = [
     { accessorKey: 'batch_no', header: 'Batch No', cell: (c) => <span className="font-medium">{c.row.original.batch_no}</span> },
@@ -167,9 +176,10 @@ export function TradingPage(): React.JSX.Element {
       </div>
       {/* Profit is intentionally not shown on the Trading page (client request). It is still
           calculated and shown in the Batch Statement PDF and the Dashboard money snapshot. */}
-      <div className="mb-6 grid grid-cols-2 gap-4">
+      <div className="mb-6 grid grid-cols-3 gap-4">
         <KpiCard label="Supplier Payable" value={formatINR(kpis.supplierPayable).replace('₹', '')} unit="₹" subtitle={`${kpis.unpaidCount} batches`} tone="warning" />
-        <KpiCard label="Buyer Outstanding" value={formatINR(kpis.buyerOutstanding).replace('₹', '')} unit="₹" tone="accent" />
+        <KpiCard label="Total Selection" value={formatCarats(kpis.selection).replace(' ct', '')} unit="ct" subtitle={shareOfSent(kpis.selection)} tone="success" />
+        <KpiCard label="Total Rejection" value={formatCarats(kpis.rejection).replace(' ct', '')} unit="ct" subtitle={shareOfSent(kpis.rejection)} tone="warning" />
       </div>
 
       <div className="mb-4 flex items-center justify-between gap-3">

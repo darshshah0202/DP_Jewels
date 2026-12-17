@@ -6,6 +6,7 @@ import type {
   PartyLedgerRow,
   SupplierLedger,
   SupplierLedgerInvoice,
+  SupplierLedgerPurchase,
   SupplierLedgerTake
 } from '@shared/types'
 import type { PartyLedgerFilters, SupplierLedgerFilters } from '@shared/schemas'
@@ -37,9 +38,37 @@ export function ledgerStatus(amountPaise: number, paidPaise: number): LedgerStat
 // buyer (approved on an inspection) or by keeping them (Keep → own stock). What is not
 // taken yet is pending (in hand, at a buyer, or rejected awaiting a decision); the rest has
 // been returned. The supplier is owed for taken carats, settled by the supplier payment.
+//
+// Natural / Lab Grown purchases (Add Stock) are listed separately: they are bought outright
+// and paid for up front, so they are always Paid. Lots created by a Keep are part of their
+// batch's invoice, not separate purchases.
+
+const TYPES: DiamondType[] = ['NATURAL', 'LAB_GROWN']
 
 function inDateRange(date: string, from?: string, to?: string): boolean {
   return (!from || date >= from) && (!to || date <= to)
+}
+
+function listPurchases(db: Database.Database, filters: SupplierLedgerFilters): SupplierLedgerPurchase[] {
+  if (filters.status && filters.status !== 'ALL' && filters.status !== 'PAID') return []
+  return TYPES.flatMap((type) =>
+    listLots(db, { diamond_type: type, dateFrom: filters.dateFrom, dateTo: filters.dateTo, showVoided: false })
+  )
+    .filter((lot) => lot.source_action_id === null && (!filters.supplierId || lot.supplier_id === filters.supplierId))
+    .map((lot) => ({
+      lot_id: lot.id,
+      lot_no: lot.lot_no,
+      invoice_no: lot.invoice_no,
+      supplier_id: lot.supplier_id,
+      supplier_name: lot.supplier_name,
+      diamond_type: lot.diamond_type,
+      date: lot.purchase_date,
+      shape: lot.shape,
+      size: lot.size,
+      carats_mct: lot.carats_mct,
+      amount_paise: lot.purchase_amount_paise
+    }))
+    .sort((a, b) => a.supplier_name.localeCompare(b.supplier_name) || a.date.localeCompare(b.date) || a.lot_no.localeCompare(b.lot_no))
 }
 
 export function getSupplierLedger(db: Database.Database, filters: SupplierLedgerFilters): SupplierLedger {
@@ -117,8 +146,14 @@ export function getSupplierLedger(db: Database.Database, filters: SupplierLedger
   invoices.sort((a, b) => a.supplier_name.localeCompare(b.supplier_name) || a.date.localeCompare(b.date) || a.batch_id - b.batch_id)
 
   const sum = (pick: (i: SupplierLedgerInvoice) => number): number => invoices.reduce((s, i) => s + pick(i), 0)
+  const purchases = listPurchases(db, filters)
   return {
     invoices,
+    purchases,
+    purchase_totals: {
+      carats_mct: purchases.reduce((s, p) => s + p.carats_mct, 0),
+      amount_paise: purchases.reduce((s, p) => s + p.amount_paise, 0)
+    },
     totals: {
       total_mct: sum((i) => i.total_mct),
       taken_mct: sum((i) => i.taken_mct),
@@ -139,16 +174,11 @@ export function getSupplierLedger(db: Database.Database, filters: SupplierLedger
 
 // ===== Party Ledger =====
 //
-// One row per document with a party:
-//   Supplier side — a Natural / Lab Grown purchase (Add Stock; paid up front, so always Paid)
-//                   and a trading batch (owed for sold + kept carats, settled by the supplier
-//                   payment). Lots created by a Keep are part of their batch, not separate rows.
-//   Buyer side    — an approval (owned stock) or an inspection (trading): approved carats,
-//                   receivable, buyer payments received.
-// balance = amount − paid. The running balance is per party and side (what that party owes
-// you / you owe them), accumulated in date order over the rows shown.
-
-const TYPES: DiamondType[] = ['NATURAL', 'LAB_GROWN']
+// Buyers only. One row per document sent to a buyer: an approval (owned stock) or an
+// inspection (trading), with approved carats, receivable and buyer payments received.
+// What is owed to or bought from suppliers is in the Supplier Ledger.
+// balance = amount − paid. The running balance is per buyer (what they owe you), accumulated
+// in date order over the rows shown.
 
 export function getPartyLedger(db: Database.Database, filters: PartyLedgerFilters): PartyLedger {
   const rows: Omit<PartyLedgerRow, 'running_balance_paise'>[] = []
@@ -159,63 +189,13 @@ export function getPartyLedger(db: Database.Database, filters: PartyLedgerFilter
     ])
   )
 
-  for (const type of TYPES) {
-    for (const lot of listLots(db, { diamond_type: type, showVoided: false })) {
-      if (lot.source_action_id !== null) continue
-      rows.push({
-        key: `lot-${lot.id}`,
-        date: lot.purchase_date,
-        doc_no: lot.lot_no,
-        invoice_no: lot.invoice_no,
-        kind: 'PURCHASE',
-        side: 'SUPPLIER',
-        module: type,
-        party_id: lot.supplier_id,
-        party_name: lot.supplier_name,
-        party_diamond_type: type,
-        carats_mct: lot.carats_mct,
-        amount_paise: lot.purchase_amount_paise,
-        paid_paise: lot.purchase_amount_paise,
-        balance_paise: 0,
-        status: 'PAID',
-        lot_id: lot.id,
-        batch_id: null
-      })
-    }
-  }
-
-  const paymentSql = db.prepare(`SELECT amount_paise FROM supplier_payments WHERE batch_id = ? AND voided_at IS NULL`)
-  for (const b of listBatches(db, { showVoided: false })) {
-    const paid = (paymentSql.get(b.id) as { amount_paise: number } | undefined)?.amount_paise ?? 0
-    const amount = b.balances.supplier_payable_paise
-    rows.push({
-      key: `batch-${b.id}`,
-      date: b.date_received,
-      doc_no: b.batch_no,
-      invoice_no: b.invoice_no,
-      kind: 'TRADING_SUPPLY',
-      side: 'SUPPLIER',
-      module: 'TRADING',
-      party_id: b.supplier_id,
-      party_name: b.supplier_name,
-      party_diamond_type: b.diamond_type,
-      carats_mct: b.balances.payable_mct,
-      amount_paise: amount,
-      paid_paise: paid,
-      balance_paise: amount - paid,
-      status: ledgerStatus(amount, paid),
-      lot_id: null,
-      batch_id: b.id
-    })
-  }
-
   for (const a of listApprovals(db, {})) {
     const type = partyType.get(a.buyer_id) ?? 'NATURAL'
     rows.push({
       key: `approval-${a.id}`,
       date: a.date_sent,
       doc_no: a.approval_no,
-      invoice_no: null,
+      invoice_no: a.invoice_no,
       kind: 'APPROVAL',
       side: 'BUYER',
       module: type,
@@ -228,7 +208,9 @@ export function getPartyLedger(db: Database.Database, filters: PartyLedgerFilter
       balance_paise: a.balances.outstanding_paise,
       status: ledgerStatus(a.balances.receivable_paise, a.balances.received_paise),
       lot_id: a.lot_id,
-      batch_id: null
+      batch_id: null,
+      approval_id: a.id,
+      inspection_id: null
     })
   }
 
@@ -237,7 +219,7 @@ export function getPartyLedger(db: Database.Database, filters: PartyLedgerFilter
       key: `inspection-${i.id}`,
       date: i.date_sent,
       doc_no: i.inspection_no,
-      invoice_no: null,
+      invoice_no: i.invoice_no,
       kind: 'INSPECTION',
       side: 'BUYER',
       module: 'TRADING',
@@ -250,7 +232,9 @@ export function getPartyLedger(db: Database.Database, filters: PartyLedgerFilter
       balance_paise: i.balances.outstanding_paise,
       status: ledgerStatus(i.balances.receivable_paise, i.balances.received_paise),
       lot_id: null,
-      batch_id: i.batch_id
+      batch_id: i.batch_id,
+      approval_id: null,
+      inspection_id: i.id
     })
   }
 
@@ -259,7 +243,6 @@ export function getPartyLedger(db: Database.Database, filters: PartyLedgerFilter
       (!filters.status || filters.status === 'ALL' || r.status === filters.status) &&
       (!filters.invoice || filters.invoice === 'ALL' || (filters.invoice === 'IN_INVOICE') === !!r.invoice_no) &&
       (!filters.module || filters.module === 'ALL' || r.module === filters.module) &&
-      (!filters.side || filters.side === 'ALL' || r.side === filters.side) &&
       (!filters.partyId || r.party_id === filters.partyId) &&
       inDateRange(r.date, filters.dateFrom, filters.dateTo)
   )
@@ -268,16 +251,14 @@ export function getPartyLedger(db: Database.Database, filters: PartyLedgerFilter
     (a, b) =>
       a.party_name.localeCompare(b.party_name) ||
       a.party_id - b.party_id ||
-      a.side.localeCompare(b.side) ||
       a.date.localeCompare(b.date) ||
       a.doc_no.localeCompare(b.doc_no)
   )
 
-  const running = new Map<string, number>()
+  const running = new Map<number, number>()
   const withRunning: PartyLedgerRow[] = filtered.map((r) => {
-    const key = `${r.party_id}-${r.side}`
-    const next = (running.get(key) ?? 0) + r.balance_paise
-    running.set(key, next)
+    const next = (running.get(r.party_id) ?? 0) + r.balance_paise
+    running.set(r.party_id, next)
     return { ...r, running_balance_paise: next }
   })
 
@@ -289,8 +270,7 @@ export function getPartyLedger(db: Database.Database, filters: PartyLedgerFilter
       amount_paise: sum((r) => r.amount_paise),
       paid_paise: sum((r) => r.paid_paise),
       balance_paise: sum((r) => r.balance_paise),
-      receivable_balance_paise: sum((r) => (r.side === 'BUYER' ? r.balance_paise : 0)),
-      payable_balance_paise: sum((r) => (r.side === 'SUPPLIER' ? r.balance_paise : 0))
+      receivable_balance_paise: sum((r) => r.balance_paise)
     }
   }
 }

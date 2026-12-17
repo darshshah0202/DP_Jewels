@@ -246,7 +246,7 @@ describe('Migration 004 on an existing database', () => {
       `)
 
       runMigrations(old)
-      expect(old.prepare(`SELECT value FROM settings WHERE key = 'schema_version'`).get()).toEqual({ value: '5' })
+      expect(old.prepare(`SELECT value FROM settings WHERE key = 'schema_version'`).get()).toEqual({ value: '6' })
       expect(old.prepare(`SELECT id, batch_id, keep_mode FROM rejection_actions ORDER BY id`).all()).toEqual([
         { id: 1, batch_id: 1, keep_mode: 'BACK_IN_HAND' },
         { id: 2, batch_id: 1, keep_mode: null }

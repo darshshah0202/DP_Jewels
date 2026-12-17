@@ -28,6 +28,8 @@ export function RecordResultForm({ open, onOpenChange, diamondType, lockedApprov
   const [resultDate, setResultDate] = useState(todayIso())
   const [approvedMct, setApprovedMct] = useState<number | null>(null)
   const [returnedMct, setReturnedMct] = useState<number | null>(null)
+  // Returned follows "remaining − approved" until the user types in it themselves.
+  const [returnedTouched, setReturnedTouched] = useState(false)
   const [finalRatePaise, setFinalRatePaise] = useState<number | null>(null)
   const [notes, setNotes] = useState('')
 
@@ -46,6 +48,7 @@ export function RecordResultForm({ open, onOpenChange, diamondType, lockedApprov
       setResultDate(todayIso())
       setApprovedMct(null)
       setReturnedMct(null)
+      setReturnedTouched(false)
       setFinalRatePaise(null)
       setNotes('')
     }
@@ -56,6 +59,25 @@ export function RecordResultForm({ open, onOpenChange, diamondType, lockedApprov
   const remaining = selected?.balances.remaining ?? 0
   const exceedsRemaining = total > remaining
   const needsRate = (approvedMct ?? 0) > 0 && !finalRatePaise
+
+  function handleApprovalChange(id: number): void {
+    if (lockedApprovalId) return
+    setApprovalId(id)
+    if (returnedTouched) return
+    const next = approvals.find((a) => a.id === id)
+    setReturnedMct(approvedMct === null || !next ? null : Math.max(0, next.balances.remaining - approvedMct))
+  }
+
+  function handleApprovedChange(mct: number | null): void {
+    setApprovedMct(mct)
+    if (returnedTouched) return
+    setReturnedMct(mct === null || !selected ? null : Math.max(0, remaining - mct))
+  }
+
+  function handleReturnedChange(mct: number | null): void {
+    setReturnedMct(mct)
+    setReturnedTouched(mct !== null)
+  }
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -96,7 +118,7 @@ export function RecordResultForm({ open, onOpenChange, diamondType, lockedApprov
               value={approvalId}
               getId={(a) => a.id}
               getLabel={(a) => `${a.approval_no} · ${a.lot_no} · ${a.buyer_name} — ${formatCarats(a.balances.remaining)} remaining`}
-              onChange={(id) => !lockedApprovalId && setApprovalId(id)}
+              onChange={handleApprovalChange}
               emptyMessage="No open approvals"
             />
           </div>
@@ -124,11 +146,11 @@ export function RecordResultForm({ open, onOpenChange, diamondType, lockedApprov
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="result-approved">Approved Carats</Label>
-              <CaratInput id="result-approved" value={approvedMct} onChange={setApprovedMct} />
+              <CaratInput id="result-approved" value={approvedMct} onChange={handleApprovedChange} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="result-returned">Returned / Rejected</Label>
-              <CaratInput id="result-returned" value={returnedMct} onChange={setReturnedMct} />
+              <CaratInput id="result-returned" value={returnedMct} onChange={handleReturnedChange} />
               <p className="text-[11px] text-text-muted">Goes back to available stock</p>
             </div>
           </div>

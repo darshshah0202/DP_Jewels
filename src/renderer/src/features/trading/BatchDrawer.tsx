@@ -15,6 +15,7 @@ import { SendInspectionForm } from './SendInspectionForm'
 import { RecordInspectionResultForm } from './RecordInspectionResultForm'
 import { HandleRejectedForm } from './HandleRejectedForm'
 import { SupplierPaymentForm } from './SupplierPaymentForm'
+import { InvoiceActions, type InvoiceTarget } from '../ledgers/InvoiceActions'
 import { unwrap, ApiCallError } from '../../lib/api'
 import { handlePdfExport } from '../../lib/exportPdf'
 import { formatCarats, formatDate, formatINR } from '@shared/format'
@@ -41,10 +42,13 @@ const STATUS_LABEL: Record<BatchStatus, string> = {
 
 export function BatchDrawer({
   batchId,
-  onOpenChange
+  onOpenChange,
+  invoiceTarget
 }: {
   batchId: number | null
   onOpenChange: (open: boolean) => void
+  /** Ledgers only: the clicked document. Shows Add / Remove Invoice instead of Download Invoice. */
+  invoiceTarget?: InvoiceTarget
 }): React.JSX.Element {
   const queryClient = useQueryClient()
   const [sendInspectionOpen, setSendInspectionOpen] = useState(false)
@@ -110,6 +114,8 @@ export function BatchDrawer({
   const batch = batchQuery.data
   const inspections = inspectionsQuery.data ?? []
   const actions = actionsQuery.data ?? []
+  // The clicked document's current invoice number, so the buttons follow every save.
+  const targetDoc = invoiceTarget?.kind === 'INSPECTION' ? inspections.find((i) => i.id === invoiceTarget.id) : batch
   const voidAction = actions.find((a) => a.id === voidActionId) ?? null
 
   const events: TimelineEvent[] = []
@@ -194,15 +200,17 @@ export function BatchDrawer({
                         </button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent>
-                        <DropdownMenuItem
-                          disabled={!!batch.voided_at}
-                          onSelect={() => {
-                            setInvoiceDraft(batch.invoice_no ?? '')
-                            setInvoiceOpen(true)
-                          }}
-                        >
-                          {batch.invoice_no ? 'Edit invoice no' : 'Set invoice no'}
-                        </DropdownMenuItem>
+                        {!invoiceTarget && (
+                          <DropdownMenuItem
+                            disabled={!!batch.voided_at}
+                            onSelect={() => {
+                              setInvoiceDraft(batch.invoice_no ?? '')
+                              setInvoiceOpen(true)
+                            }}
+                          >
+                            {batch.invoice_no ? 'Edit invoice no' : 'Set invoice no'}
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuItem destructive disabled={!!batch.voided_at} onSelect={() => setVoidOpen(true)}>
                           Void batch
                         </DropdownMenuItem>
@@ -263,7 +271,12 @@ export function BatchDrawer({
                   </div>
                 )}
 
-                {(batch.balances.status === 'READY_FOR_PAYMENT' || batch.balances.status === 'PAID') && (
+                {invoiceTarget && targetDoc && (
+                  <InvoiceActions
+                    target={{ ...invoiceTarget, invoiceNo: targetDoc.invoice_no, voided: !!targetDoc.voided_at }}
+                  />
+                )}
+                {!invoiceTarget && (batch.balances.status === 'READY_FOR_PAYMENT' || batch.balances.status === 'PAID') && (
                   <Button size="sm" className="w-full" onClick={() => handlePdfExport(window.api.pdf.supplierInvoice({ batchId: batch.id }))}>
                     <FileText size={14} /> Download Invoice
                   </Button>

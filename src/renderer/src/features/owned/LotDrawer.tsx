@@ -12,6 +12,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { SendApprovalForm } from './SendApprovalForm'
 import { RecordResultForm } from './RecordResultForm'
 import { AddStockForm } from './AddStockForm'
+import { InvoiceActions, type InvoiceTarget } from '../ledgers/InvoiceActions'
 import { unwrap, ApiCallError } from '../../lib/api'
 import { handlePdfExport } from '../../lib/exportPdf'
 import { formatCarats, formatDate, formatINR } from '@shared/format'
@@ -32,10 +33,13 @@ const STATUS_LABEL: Record<LotStatus, string> = {
 
 export function LotDrawer({
   lotId,
-  onOpenChange
+  onOpenChange,
+  invoiceTarget
 }: {
   lotId: number | null
   onOpenChange: (open: boolean) => void
+  /** Ledgers only: the clicked document. Shows Add / Remove Invoice. */
+  invoiceTarget?: InvoiceTarget
 }): React.JSX.Element {
   const queryClient = useQueryClient()
   const [sendApprovalOpen, setSendApprovalOpen] = useState(false)
@@ -69,6 +73,8 @@ export function LotDrawer({
 
   const lot = lotQuery.data
   const approvals = approvalsQuery.data ?? []
+  // The clicked document's current invoice number, so the buttons follow every save.
+  const targetDoc = invoiceTarget?.kind === 'APPROVAL' ? approvals.find((a) => a.id === invoiceTarget.id) : lot
 
   const events: TimelineEvent[] = []
   if (lot) {
@@ -191,6 +197,12 @@ export function LotDrawer({
                       <ClipboardCheck size={14} /> Record Result
                     </Button>
                   </div>
+                )}
+
+                {invoiceTarget && targetDoc && (
+                  <InvoiceActions
+                    target={{ ...invoiceTarget, invoiceNo: targetDoc.invoice_no, voided: !!targetDoc.voided_at }}
+                  />
                 )}
 
                 <Button variant="secondary" size="sm" className="w-full" onClick={() => handlePdfExport(window.api.pdf.lotStatement({ lotId: lot.id }))}>

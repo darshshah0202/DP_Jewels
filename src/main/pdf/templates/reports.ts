@@ -330,6 +330,21 @@ export function buildSupplierLedgerHtml(businessName: string, ledger: SupplierLe
       </tr>`
     )
     .join('')
+  const purchaseRows = ledger.purchases
+    .map(
+      (p) => `<tr>
+        <td>${formatDate(p.date)}</td>
+        <td>${escapeHtml(p.invoice_no ?? '—')}</td>
+        <td>${escapeHtml(p.lot_no)}</td>
+        <td>${escapeHtml(p.supplier_name)}</td>
+        <td>${MODULE_LABEL[p.diamond_type]}</td>
+        <td>${escapeHtml(p.shape)} · ${escapeHtml(p.size)}</td>
+        <td class="num">${formatCarats(p.carats_mct)}</td>
+        <td class="num">${formatINR(p.amount_paise)}</td>
+        <td><span class="chip">${LEDGER_STATUS_LABEL.PAID}</span></td>
+      </tr>`
+    )
+    .join('')
 
   const warnings: string[] = []
   for (const i of ledger.invoices) {
@@ -357,14 +372,18 @@ export function buildSupplierLedgerHtml(businessName: string, ledger: SupplierLe
       Invoiced = taken + pending + returned. Taken = sold to buyers + kept into own stock (${formatCarats(t.kept_mct)} kept; ${formatCarats(t.in_stock_mct)} in stock lots).
       Balance to pay: <strong>${formatINR(t.balance_paise)}</strong>.
     </p>
+    <div class="section-title">Stock purchases (Natural / Lab Grown)</div>
+    <table>
+      <thead><tr><th>Date</th><th>Invoice No</th><th>Lot No</th><th>Supplier</th><th>Type</th><th>Goods</th><th>Carats</th><th>Amount</th><th>Status</th></tr></thead>
+      <tbody>${purchaseRows || '<tr><td colspan="9">No purchases.</td></tr>'}</tbody>
+      <tfoot class="totals"><tr><td colspan="6">Total</td><td class="num">${formatCarats(ledger.purchase_totals.carats_mct)}</td><td class="num">${formatINR(ledger.purchase_totals.amount_paise)}</td><td></td></tr></tfoot>
+    </table>
   `
   return renderReportShell({ businessName, reportTitle: 'Supplier Ledger', subtitle: filterSummary, bodyHtml })
 }
 
 // ===== 8. Party Ledger =====
 const PARTY_KIND_LABEL: Record<PartyLedgerRow['kind'], string> = {
-  PURCHASE: 'Purchase',
-  TRADING_SUPPLY: 'Trading supply',
   APPROVAL: 'Approval',
   INSPECTION: 'Inspection'
 }
@@ -378,7 +397,7 @@ export function buildPartyLedgerHtml(businessName: string, ledger: PartyLedger, 
         <td>${formatDate(r.date)}</td>
         <td>${escapeHtml(r.doc_no)}${r.invoice_no ? `<br/><span style="color:#5b6474">Inv ${escapeHtml(r.invoice_no)}</span>` : ''}</td>
         <td>${escapeHtml(r.party_name)}</td>
-        <td>${MODULE_LABEL[r.module]} · ${PARTY_KIND_LABEL[r.kind]} (${r.side === 'BUYER' ? 'buyer' : 'supplier'})</td>
+        <td>${MODULE_LABEL[r.module]} · ${PARTY_KIND_LABEL[r.kind]} (buyer)</td>
         <td class="num">${formatCarats(r.carats_mct)}</td>
         <td class="num">${formatINR(r.amount_paise)}</td>
         <td class="num">${formatINR(r.paid_paise)}</td>
@@ -395,8 +414,8 @@ export function buildPartyLedgerHtml(businessName: string, ledger: PartyLedger, 
       <tfoot class="totals"><tr><td colspan="4">Total</td><td class="num">${formatCarats(t.carats_mct)}</td><td class="num">${formatINR(t.amount_paise)}</td><td class="num">${formatINR(t.paid_paise)}</td><td class="num">${formatINR(t.balance_paise)}</td><td colspan="2"></td></tr></tfoot>
     </table>
     <p style="font-size: 10px; color: #5b6474; margin-top: 8px;">
-      Owed to you by buyers: <strong>${formatINR(t.receivable_balance_paise)}</strong> · Owed by you to suppliers: <strong>${formatINR(t.payable_balance_paise)}</strong>.
-      Running balance is per party and side, in date order over the rows shown.
+      Owed to you by buyers: <strong>${formatINR(t.receivable_balance_paise)}</strong>.
+      Running balance is per buyer, in date order over the rows shown.
     </p>
   `
   return renderReportShell({ businessName, reportTitle: 'Party Ledger', subtitle: filterSummary, bodyHtml })

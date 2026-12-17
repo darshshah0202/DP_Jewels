@@ -4,6 +4,7 @@ import migration002 from './migrations/002_events_view.sql?raw'
 import migration003 from './migrations/003_remark_master.sql?raw'
 import migration004 from './migrations/004_keep_to_stock.sql?raw'
 import migration005 from './migrations/005_batch_invoice_no.sql?raw'
+import migration006 from './migrations/006_buyer_invoice_no.sql?raw'
 
 interface Migration {
   version: number
@@ -18,7 +19,8 @@ const MIGRATIONS: Migration[] = [
   { version: 2, name: '002_events_view', sql: migration002 },
   { version: 3, name: '003_remark_master', sql: migration003 },
   { version: 4, name: '004_keep_to_stock', sql: migration004 },
-  { version: 5, name: '005_batch_invoice_no', sql: migration005 }
+  { version: 5, name: '005_batch_invoice_no', sql: migration005 },
+  { version: 6, name: '006_buyer_invoice_no', sql: migration006 }
 ]
 
 function readCurrentVersion(db: Database.Database): number {

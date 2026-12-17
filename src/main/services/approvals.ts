@@ -27,6 +27,7 @@ function toApproval(row: Record<string, unknown>): Approval {
     date_sent: row.date_sent as string,
     carats_sent_mct: row.carats_sent_mct as number,
     asking_rate_paise: (row.asking_rate_paise as number | null) ?? null,
+    invoice_no: (row.invoice_no as string | null) ?? null,
     notes: (row.notes as string | null) ?? null,
     created_at: row.created_at as string,
     updated_at: row.updated_at as string,
@@ -183,6 +184,8 @@ export function updateApproval(db: Database.Database, input: ApprovalUpdateInput
     if (input.date_sent !== undefined) set('date_sent', input.date_sent)
     if (input.carats_sent_mct !== undefined) set('carats_sent_mct', input.carats_sent_mct)
     if (input.asking_rate_paise !== undefined) set('asking_rate_paise', input.asking_rate_paise)
+    // Reference only: allowed even when the document has results or payments.
+    if (input.invoice_no !== undefined) set('invoice_no', input.invoice_no || null)
     if (input.notes !== undefined) set('notes', input.notes)
     set('updated_at', nowIso())
 
