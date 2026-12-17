@@ -384,7 +384,7 @@ export function buildPartyLedgerHtml(businessName: string, ledger: PartyLedger, 
         <td class="num">${formatINR(r.paid_paise)}</td>
         <td class="num">${formatINR(r.balance_paise)}</td>
         <td class="num">${formatINR(r.running_balance_paise)}</td>
-        <td><span class="chip">${LEDGER_STATUS_LABEL[r.status]}</span></td>
+        <td><span class="chip">${r.invoice_no ? 'In invoice' : 'Not in invoice'}</span></td>
       </tr>`
     )
     .join('')

@@ -7,6 +7,7 @@ import { KpiCard } from '../../components/KpiCard'
 import { DataTable } from '../../components/DataTable'
 import { EmptyState } from '../../components/EmptyState'
 import { Button } from '../../components/ui/button'
+import { StatusChip } from '../../components/StatusChip'
 import { BatchDrawer } from '../trading/BatchDrawer'
 import { LotDrawer } from '../owned/LotDrawer'
 import { unwrap } from '../../lib/api'
@@ -16,7 +17,6 @@ import type { LedgerModule, PartyLedgerRow } from '@shared/types'
 import type { PartyLedgerFilters } from '@shared/schemas'
 import {
   DateRangeFilter,
-  LedgerStatusChip,
   ModuleChip,
   PartyFilter,
   Segmented,
@@ -91,7 +91,12 @@ export function PartyLedgerPage(): React.JSX.Element {
     { id: 'paid', header: 'Paid', cell: (c) => formatINR(c.row.original.paid_paise) },
     { id: 'balance', header: 'Balance', cell: (c) => <span className="font-medium">{formatINR(c.row.original.balance_paise)}</span> },
     { id: 'running', header: 'Running Balance', cell: (c) => formatINR(c.row.original.running_balance_paise) },
-    { id: 'status', header: 'Status', cell: (c) => <LedgerStatusChip status={c.row.original.status} /> }
+    {
+      id: 'status',
+      header: 'Status',
+      cell: (c) =>
+        c.row.original.invoice_no ? <StatusChip label="In invoice" tone="success" /> : <StatusChip label="Not in invoice" tone="muted" />
+    }
   ]
 
   return (
