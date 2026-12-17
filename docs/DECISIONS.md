@@ -233,3 +233,8 @@ Owner's answers on 2026-11-24 decided the open points below.
 - **Status.** Same rules as the Supplier Ledger. "Partly paid" does occur here: a buyer is paid in full, then approves more carats.
 - **Filters.** Status, type (Natural / Lab Grown / Trading), side (buyers / suppliers), party (searchable, across both types) and date range. Totals follow the filter.
 - **Row click.** Opens the existing drawer: the lot drawer for purchases and approvals, the batch drawer for batches and inspections.
+
+### Task 5: Client tweaks (Dec 2026)
+- **Download Invoice (batch drawer).** A blue full-width button under the action row, shown when the batch is Ready for supplier payment or Paid. It saves a "Supplier Invoice" PDF: supplier, supplier invoice no, batch, stone, then sold + kept carats × supplier rate = supplier payable (returned carats listed as not charged), and Paid/Unpaid. This is a statement of what is owed to the supplier, not a GST bill; GST invoicing stays out of scope.
+- **Party Ledger filter.** The Paid / Partly paid / Unpaid filter was replaced by **All / In invoice / Not in invoice**: whether the document carries an invoice number (Add Stock invoice no, or the trading batch's supplier invoice no). Approvals and inspections never have one, so they are always "Not in invoice". The Status column in the table is unchanged. The Supplier Ledger keeps its paid/unpaid filter.
+- **Record Inspection Result.** Typing Approved Carats fills Rejected Carats with remaining − approved. Once the user types in Rejected themselves, auto-fill stops (so a partial result that leaves carats in inspection is still possible); clearing Rejected turns it back on.

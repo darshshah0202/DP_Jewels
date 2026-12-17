@@ -167,6 +167,7 @@ import {
   exportMovementsReport,
   exportStockReport,
   exportSupplierVoucher,
+  exportSupplierInvoice,
   exportTransactionsReport,
   exportPartyLedger,
   exportSupplierLedger
@@ -546,6 +547,7 @@ export function registerIpcHandlers(db: Database.Database, mainWindow: BrowserWi
   handle('ledgers:party', (payload: unknown) => getPartyLedger(db, partyLedgerFiltersSchema.parse(payload ?? {})))
 
   handle('pdf:batchStatement', (payload: { batchId: number }) => exportBatchStatement(db, payload.batchId))
+  handle('pdf:supplierInvoice', (payload: { batchId: number }) => exportSupplierInvoice(db, payload.batchId))
   handle('pdf:supplierVoucher', (payload: { paymentId: number }) => exportSupplierVoucher(db, payload.paymentId))
   handle('pdf:lotStatement', (payload: { lotId: number }) => exportLotStatement(db, payload.lotId))
   handle('pdf:stockReport', (payload: { diamondType: 'NATURAL' | 'LAB_GROWN' }) =>

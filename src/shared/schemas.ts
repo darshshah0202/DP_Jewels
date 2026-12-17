@@ -429,6 +429,8 @@ export type SupplierLedgerFilters = z.infer<typeof supplierLedgerFiltersSchema>
 
 export const partyLedgerFiltersSchema = z.object({
   status: ledgerStatusFilter,
+  /** IN_INVOICE = the document carries an invoice number; NOT_IN_INVOICE = it doesn't. */
+  invoice: z.enum(['ALL', 'IN_INVOICE', 'NOT_IN_INVOICE']).optional(),
   module: z.enum(['ALL', 'NATURAL', 'LAB_GROWN', 'TRADING']).optional(),
   side: z.enum(['ALL', 'BUYER', 'SUPPLIER']).optional(),
   partyId: z.number().int().optional(),

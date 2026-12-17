@@ -29,6 +29,8 @@ export function RecordInspectionResultForm({
   const [resultDate, setResultDate] = useState(todayIso())
   const [approvedMct, setApprovedMct] = useState<number | null>(null)
   const [rejectedMct, setRejectedMct] = useState<number | null>(null)
+  // Rejected follows "remaining − approved" until the user types in it themselves.
+  const [rejectedTouched, setRejectedTouched] = useState(false)
   const [finalRatePaise, setFinalRatePaise] = useState<number | null>(null)
   const [notes, setNotes] = useState('')
 
@@ -52,6 +54,7 @@ export function RecordInspectionResultForm({
       setResultDate(todayIso())
       setApprovedMct(null)
       setRejectedMct(null)
+      setRejectedTouched(false)
       setFinalRatePaise(null)
       setNotes('')
     }
@@ -64,6 +67,17 @@ export function RecordInspectionResultForm({
   const remaining = selected?.balances.remaining ?? 0
   const exceedsRemaining = total > remaining
   const needsRate = (approvedMct ?? 0) > 0 && !finalRatePaise
+
+  function handleApprovedChange(mct: number | null): void {
+    setApprovedMct(mct)
+    if (rejectedTouched) return
+    setRejectedMct(mct === null || !selected ? null : Math.max(0, remaining - mct))
+  }
+
+  function handleRejectedChange(mct: number | null): void {
+    setRejectedMct(mct)
+    setRejectedTouched(mct !== null)
+  }
 
   const mutation = useMutation({
     mutationFn: () =>
@@ -104,7 +118,13 @@ export function RecordInspectionResultForm({
               value={inspectionId}
               getId={(i) => i.id}
               getLabel={(i) => `${i.inspection_no} · ${i.batch_no} · ${i.buyer_name} — ${formatCarats(i.balances.remaining)} remaining`}
-              onChange={(id) => !lockedInspectionId && setInspectionId(id)}
+              onChange={(id) => {
+                if (lockedInspectionId) return
+                setInspectionId(id)
+                setApprovedMct(null)
+                setRejectedMct(null)
+                setRejectedTouched(false)
+              }}
               emptyMessage="No open inspections"
             />
           </div>
@@ -130,11 +150,11 @@ export function RecordInspectionResultForm({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="ir-approved">Approved Carats</Label>
-              <CaratInput id="ir-approved" value={approvedMct} onChange={setApprovedMct} />
+              <CaratInput id="ir-approved" value={approvedMct} onChange={handleApprovedChange} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="ir-rejected">Rejected Carats</Label>
-              <CaratInput id="ir-rejected" value={rejectedMct} onChange={setRejectedMct} />
+              <CaratInput id="ir-rejected" value={rejectedMct} onChange={handleRejectedChange} />
             </div>
           </div>
 

@@ -10,6 +10,7 @@ import {
   buildMovementsReportHtml,
   buildStockReportHtml,
   buildSupplierVoucherHtml,
+  buildSupplierInvoiceHtml,
   buildTransactionsReportHtml,
   buildSupplierLedgerHtml,
   buildPartyLedgerHtml
@@ -61,6 +62,18 @@ export async function exportSupplierVoucher(db: Database.Database, paymentId: nu
   const html = buildSupplierVoucherHtml(settings.business_name, payment, batch)
   const buffer = await renderHtmlToPdf(html)
   return saveAndOpenPdf(buffer, `${batch.batch_no}-supplier-voucher.pdf`)
+}
+
+export async function exportSupplierInvoice(db: Database.Database, batchId: number): Promise<SaveResult> {
+  const settings = getSettings(db)
+  const batch = getBatchWithBalances(db, batchId)
+  const payment = db
+    .prepare(`SELECT payment_date, amount_paise FROM supplier_payments WHERE batch_id = ? AND voided_at IS NULL`)
+    .get(batchId) as { payment_date: string; amount_paise: number } | undefined
+  const html = buildSupplierInvoiceHtml(settings.business_name, batch, payment ?? null)
+  const buffer = await renderHtmlToPdf(html)
+  const name = batch.invoice_no ? `${batch.batch_no}-invoice-${batch.invoice_no.replace(/[^\w.-]+/g, '_')}` : `${batch.batch_no}-invoice`
+  return saveAndOpenPdf(buffer, `${name}.pdf`)
 }
 
 export async function exportLotStatement(db: Database.Database, lotId: number): Promise<SaveResult> {
@@ -147,6 +160,7 @@ export async function exportPartyLedger(db: Database.Database, filters: PartyLed
       filters.module && filters.module !== 'ALL' && { NATURAL: 'Natural', LAB_GROWN: 'Lab Grown', TRADING: 'Trading' }[filters.module],
       filters.side && filters.side !== 'ALL' && (filters.side === 'BUYER' ? 'Buyers' : 'Suppliers'),
       filters.status && filters.status !== 'ALL' && STATUS_TEXT[filters.status],
+      filters.invoice && filters.invoice !== 'ALL' && (filters.invoice === 'IN_INVOICE' ? 'In invoice' : 'Not in invoice'),
       filters.dateFrom && `from ${filters.dateFrom}`,
       filters.dateTo && `to ${filters.dateTo}`
     ],

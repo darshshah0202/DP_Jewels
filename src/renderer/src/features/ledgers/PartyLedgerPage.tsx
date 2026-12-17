@@ -20,10 +20,10 @@ import {
   ModuleChip,
   PartyFilter,
   Segmented,
-  STATUS_OPTIONS,
-  TotalsFooter,
-  type StatusFilter
+  TotalsFooter
 } from './LedgerFilters'
+
+type InvoiceFilter = 'ALL' | 'IN_INVOICE' | 'NOT_IN_INVOICE'
 
 const KIND_LABEL: Record<PartyLedgerRow['kind'], string> = {
   PURCHASE: 'Purchase',
@@ -37,7 +37,7 @@ const KIND_LABEL: Record<PartyLedgerRow['kind'], string> = {
  * running balance per party (and side, for parties that are both buyer and supplier).
  */
 export function PartyLedgerPage(): React.JSX.Element {
-  const [status, setStatus] = useState<StatusFilter>('ALL')
+  const [invoice, setInvoice] = useState<InvoiceFilter>('ALL')
   const [module, setModule] = useState<'ALL' | LedgerModule>('ALL')
   const [side, setSide] = useState<'ALL' | 'BUYER' | 'SUPPLIER'>('ALL')
   const [partyId, setPartyId] = useState<number | null>(null)
@@ -47,7 +47,7 @@ export function PartyLedgerPage(): React.JSX.Element {
   const [openBatchId, setOpenBatchId] = useState<number | null>(null)
 
   const filters: PartyLedgerFilters = {
-    status,
+    invoice,
     module,
     side,
     partyId: partyId ?? undefined,
@@ -129,7 +129,15 @@ export function PartyLedgerPage(): React.JSX.Element {
         />
       </div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Segmented<StatusFilter> value={status} onChange={setStatus} options={STATUS_OPTIONS} />
+        <Segmented<InvoiceFilter>
+          value={invoice}
+          onChange={setInvoice}
+          options={[
+            { value: 'ALL', label: 'All' },
+            { value: 'IN_INVOICE', label: 'In invoice' },
+            { value: 'NOT_IN_INVOICE', label: 'Not in invoice' }
+          ]}
+        />
         <DateRangeFilter
           from={dateFrom}
           to={dateTo}

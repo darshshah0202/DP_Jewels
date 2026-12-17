@@ -104,6 +104,60 @@ export function buildSupplierVoucherHtml(
   return renderReportShell({ businessName, reportTitle: 'Supplier Payment Voucher', subtitle: batch.batch_no, bodyHtml })
 }
 
+// ===== 2b. Supplier Invoice (batch) =====
+// What the business owes the supplier for one trading batch: sold + kept carats × supplier rate.
+export function buildSupplierInvoiceHtml(
+  businessName: string,
+  batch: TradingBatchWithBalances,
+  payment: { payment_date: string; amount_paise: number } | null
+): string {
+  const rate = batch.supplier_rate_paise
+  const b = batch.balances
+  const line = (label: string, mct: number, charged: boolean): string => `<tr>
+      <td>${label}</td>
+      <td class="num">${formatCarats(mct)}</td>
+      <td class="num">${charged ? formatINR(rate) : '—'}</td>
+      <td class="num">${charged ? formatINR(Math.round((mct * rate) / 1000)) : formatINR(0)}</td>
+    </tr>`
+  const stone = [batch.shape, batch.size, batch.colour, batch.clarity].filter(Boolean).map((v) => escapeHtml(v as string)).join(' · ')
+  const bodyHtml = `
+    ${kv([
+      ['Supplier', escapeHtml(batch.supplier_name)],
+      ['Supplier Invoice No', batch.invoice_no ? escapeHtml(batch.invoice_no) : '—'],
+      ['Batch No', escapeHtml(batch.batch_no)],
+      ['Diamond Type', batch.diamond_type === 'NATURAL' ? 'Natural' : 'Lab Grown'],
+      ['Stone', stone],
+      ['Date Received', formatDate(batch.date_received)],
+      ['Total Received', formatCarats(batch.total_mct)]
+    ])}
+    <table>
+      <thead><tr><th>Description</th><th class="num">Carats</th><th class="num">Rate/ct</th><th class="num">Amount</th></tr></thead>
+      <tbody>
+        ${line('Sold to buyers', b.sold, true)}
+        ${b.kept > 0 ? line('Kept into own stock', b.kept, true) : ''}
+        ${b.returned_to_supplier > 0 ? line('Returned to supplier (not charged)', b.returned_to_supplier, false) : ''}
+      </tbody>
+      <tfoot class="totals"><tr>
+        <td>Total payable</td>
+        <td class="num">${formatCarats(b.sold + b.kept)}</td>
+        <td></td>
+        <td class="num">${formatINR(b.supplier_payable_paise)}</td>
+      </tr></tfoot>
+    </table>
+    <p style="font-size: 10.5px; margin-top: 10px;">
+      ${formatCarats(b.sold + b.kept)} &times; ${formatINR(rate)} = <strong>${formatINR(b.supplier_payable_paise)}</strong>
+    </p>
+    <p style="font-size: 10.5px;">
+      Status: <strong>${payment ? `Paid on ${formatDate(payment.payment_date)} (${formatINR(payment.amount_paise)})` : 'Unpaid'}</strong>
+    </p>
+    <div class="sig-line">
+      <div>Supplier Signature</div>
+      <div>${escapeHtml(businessName)}</div>
+    </div>
+  `
+  return renderReportShell({ businessName, reportTitle: 'Supplier Invoice', subtitle: batch.batch_no, bodyHtml })
+}
+
 // ===== 3. Lot Statement =====
 export function buildLotStatementHtml(businessName: string, lot: StockLotWithBalances): string {
   const bodyHtml = `

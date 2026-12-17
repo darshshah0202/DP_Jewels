@@ -257,6 +257,7 @@ export function getPartyLedger(db: Database.Database, filters: PartyLedgerFilter
   const filtered = rows.filter(
     (r) =>
       (!filters.status || filters.status === 'ALL' || r.status === filters.status) &&
+      (!filters.invoice || filters.invoice === 'ALL' || (filters.invoice === 'IN_INVOICE') === !!r.invoice_no) &&
       (!filters.module || filters.module === 'ALL' || r.module === filters.module) &&
       (!filters.side || filters.side === 'ALL' || r.side === filters.side) &&
       (!filters.partyId || r.party_id === filters.partyId) &&

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { ArrowRightLeft, ClipboardCheck, FileDown, MoreHorizontal, RefreshCcw, Wallet } from 'lucide-react'
+import { ArrowRightLeft, ClipboardCheck, FileDown, FileText, MoreHorizontal, RefreshCcw, Wallet } from 'lucide-react'
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../../components/ui/sheet'
 import { Button } from '../../components/ui/button'
 import { StatusChip, type ChipTone } from '../../components/StatusChip'
@@ -261,6 +261,12 @@ export function BatchDrawer({
                       </Button>
                     )}
                   </div>
+                )}
+
+                {(batch.balances.status === 'READY_FOR_PAYMENT' || batch.balances.status === 'PAID') && (
+                  <Button size="sm" className="w-full" onClick={() => handlePdfExport(window.api.pdf.supplierInvoice({ batchId: batch.id }))}>
+                    <FileText size={14} /> Download Invoice
+                  </Button>
                 )}
 
                 <Button

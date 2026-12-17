@@ -194,6 +194,17 @@ describe('Party Ledger', () => {
     expect(getPartyLedger(db, { dateFrom: '2026-11-05' }).rows.map((r) => r.party_name)).toEqual(['HK'])
   })
 
+  it('filters by whether the document carries an invoice number', () => {
+    seed()
+    const all = getPartyLedger(db, {}).rows
+    const inInvoice = getPartyLedger(db, { invoice: 'IN_INVOICE' }).rows
+    const notInInvoice = getPartyLedger(db, { invoice: 'NOT_IN_INVOICE' }).rows
+    expect(inInvoice.length).toBeGreaterThan(0)
+    expect(inInvoice.every((r) => !!r.invoice_no)).toBe(true)
+    expect(notInInvoice.every((r) => !r.invoice_no)).toBe(true)
+    expect(inInvoice.length + notInInvoice.length).toBe(all.length)
+  })
+
   it('renders the PDF with totals', () => {
     seed()
     const html = buildPartyLedgerHtml('DP Jewels', getPartyLedger(db, {}), 'All')

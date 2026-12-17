@@ -266,6 +266,8 @@ const api = {
   pdf: {
     batchStatement: (payload: { batchId: number }): Promise<ApiResult<{ savedPath: string | null; outsideDrive: boolean }>> =>
       ipcRenderer.invoke('pdf:batchStatement', payload),
+    supplierInvoice: (payload: { batchId: number }): Promise<ApiResult<{ savedPath: string | null; outsideDrive: boolean }>> =>
+      ipcRenderer.invoke('pdf:supplierInvoice', payload),
     supplierVoucher: (payload: {
       paymentId: number
     }): Promise<ApiResult<{ savedPath: string | null; outsideDrive: boolean }>> =>
